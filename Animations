@@ -1,0 +1,373 @@
+--[[ ANGEL SKINS - menu simple (solo botones) ]]
+-- Delta Executor
+local Players = game:GetService("Players")
+local InsertService = game:GetService("InsertService")
+local LP = Players.LocalPlayer
+
+local SKINS = {
+	{nombre = "Serafin",   shirt = 11039352863,    pants = 1853147091,      alas = 7241300525,      halo = 11848162093},
+	{nombre = "Aureola",   shirt = 8037806476,     pants = 96688077062624,  alas = 89687378254898,  halo = 82425237911736},
+	{nombre = "Valkiria",  shirt = 6357211944,     pants = 112506249307806, alas = 17193825968,     halo = 13840911352},
+	{nombre = "Celestial", shirt = 102716772526842, pants = 6357213903,     alas = 129032475956471, halo = 124736458906837},
+}
+
+---------------------------------------------------------------------
+-- GUI (se crea primero, nada bloqueante)
+---------------------------------------------------------------------
+local gui = Instance.new("ScreenGui")
+gui.Name = "AngelSkins"
+gui.ResetOnSpawn = false
+gui.IgnoreGuiInset = true
+gui.DisplayOrder = 9999
+local okHui = pcall(function() gui.Parent = gethui() end)
+if not okHui or not gui.Parent then
+	pcall(function() gui.Parent = LP:WaitForChild("PlayerGui", 10) end)
+end
+
+local abrir = Instance.new("TextButton")
+abrir.Size = UDim2.fromOffset(48, 48)
+abrir.Position = UDim2.new(0, 14, 0.5, -24)
+abrir.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+abrir.TextColor3 = Color3.fromRGB(190, 150, 40)
+abrir.Font = Enum.Font.GothamBlack
+abrir.TextSize = 22
+abrir.Text = "A"
+abrir.AutoButtonColor = true
+abrir.Parent = gui
+Instance.new("UICorner", abrir).CornerRadius = UDim.new(1, 0)
+
+local marco = Instance.new("Frame")
+marco.Size = UDim2.fromOffset(206, 0)
+marco.Position = UDim2.new(0, 14, 0.5, -140)
+marco.BackgroundColor3 = Color3.fromRGB(14, 14, 16)
+marco.BorderSizePixel = 0
+marco.Visible = false
+marco.Parent = gui
+Instance.new("UICorner", marco).CornerRadius = UDim.new(0, 10)
+local borde = Instance.new("UIStroke", marco)
+borde.Color = Color3.fromRGB(214, 178, 70)
+borde.Thickness = 1.5
+
+local titulo = Instance.new("TextLabel")
+titulo.Size = UDim2.new(1, -46, 0, 34)
+titulo.BackgroundTransparency = 1
+titulo.Text = "ANGEL SKINS"
+titulo.TextColor3 = Color3.fromRGB(255, 220, 120)
+titulo.Font = Enum.Font.GothamBlack
+titulo.TextSize = 14
+titulo.Parent = marco
+
+local cerrar = Instance.new("TextButton")
+cerrar.Size = UDim2.fromOffset(30, 26)
+cerrar.Position = UDim2.new(1, -34, 0, 4)
+cerrar.BackgroundTransparency = 1
+cerrar.Text = "X"
+cerrar.TextColor3 = Color3.fromRGB(230, 230, 230)
+cerrar.Font = Enum.Font.GothamBold
+cerrar.TextSize = 14
+cerrar.Parent = marco
+
+local lista = Instance.new("Frame")
+lista.Size = UDim2.new(1, -20, 1, -44)
+lista.Position = UDim2.new(0, 10, 0, 38)
+lista.BackgroundTransparency = 1
+lista.Parent = marco
+local ll = Instance.new("UIListLayout", lista)
+ll.Padding = UDim.new(0, 6)
+ll.SortOrder = Enum.SortOrder.LayoutOrder
+
+local function aviso(txt)
+	local l = Instance.new("TextLabel")
+	l.Size = UDim2.fromOffset(180, 28)
+	l.Position = UDim2.new(0.5, -90, 0, 62)
+	l.BackgroundColor3 = Color3.fromRGB(18, 18, 18)
+	l.TextColor3 = Color3.fromRGB(255, 214, 110)
+	l.Font = Enum.Font.GothamBold
+	l.TextSize = 13
+	l.Text = txt
+	l.Parent = gui
+	Instance.new("UICorner", l).CornerRadius = UDim.new(0, 8)
+	task.delay(1.5, function()
+		for i = 1, 10 do
+			l.BackgroundTransparency = i / 10
+			l.TextTransparency = i / 10
+			task.wait(0.03)
+		end
+		l:Destroy()
+	end)
+end
+
+---------------------------------------------------------------------
+-- Lógica
+---------------------------------------------------------------------
+local orig, origColores, skinActiva = {}, nil, nil
+local botones = {}
+
+local function limpiarSkin(char)
+	for _, d in ipairs(char:GetDescendants()) do
+		if d:GetAttribute("AngelSkin") then d:Destroy() end
+	end
+end
+
+local function guardarOriginal(char)
+	orig = {}
+	for _, d in ipairs(char:GetChildren()) do
+		local c = d.ClassName
+		if c == "Shirt" or c == "Pants" or c == "ShirtGraphic" or c == "Accessory" or c == "Hat" then
+			table.insert(orig, d)
+			d.Parent = nil
+		end
+	end
+	local bc = char:FindFirstChildOfClass("BodyColors")
+	if bc then
+		origColores = {bc.HeadColor3, bc.TorsoColor3, bc.LeftArmColor3, bc.RightArmColor3, bc.LeftLegColor3, bc.RightLegColor3}
+		for _, p in ipairs({"HeadColor3","TorsoColor3","LeftArmColor3","RightArmColor3","LeftLegColor3","RightLegColor3"}) do
+			pcall(function() bc[p] = Color3.fromRGB(246, 240, 230) end)
+		end
+	end
+end
+
+local function marcar(inst)
+	inst:SetAttribute("AngelSkin", true)
+	return inst
+end
+
+local function hacerAlas(char, torso)
+	local f = Instance.new("Folder")
+	f.Name = "AlasProcedurales"
+	f.Parent = marcar(f)
+	for lado = -1, 1, 2 do
+		for i = 1, 4 do
+			local p = Instance.new("Part")
+			p.Size = Vector3.new(0.22, 1.3 + i * 0.5, 2.4 + i * 0.85)
+			p.Material = Enum.Material.Neon
+			p.Color = (i % 2 == 0) and Color3.fromRGB(255, 205, 92) or Color3.fromRGB(255, 255, 255)
+			p.Transparency = 0.12
+			p.CanCollide = false
+			p.CastShadow = false
+			p.TopSurface = Enum.SurfaceType.Smooth
+			p.BottomSurface = Enum.SurfaceType.Smooth
+			p.Parent = marcar(p)
+			local cf = torso.CFrame
+				* CFrame.new(lado * (0.85 + i * 0.5), 0.25 + i * 0.3, 0.95 + i * 0.3)
+				* CFrame.Angles(0, math.rad(lado * (16 + i * 7)), math.rad(lado * (18 + i * 5)))
+			p.CFrame = cf
+			local w = Instance.new("Weld")
+			w.Part0 = torso
+			w.Part1 = p
+			w.C0 = torso.CFrame:ToObjectSpace(cf)
+			w.Parent = p
+			if i == 4 and lado == 1 then
+				local em = Instance.new("ParticleEmitter")
+				em.Texture = "rbxassetid://243660364"
+				em.Color = ColorSequence.new(Color3.fromRGB(255, 228, 150))
+				em.Rate = 55
+				em.Lifetime = NumberRange.new(0.5, 1.1)
+				em.Speed = NumberRange.new(1, 3)
+				em.SpreadAngle = Vector2.new(180, 180)
+				em.Size = NumberSequence.new(0.3)
+				em.LightEmission = 1
+				em.Parent = p
+			end
+		end
+	end
+	local luz = Instance.new("PointLight")
+	luz.Color = Color3.fromRGB(255, 212, 110)
+	luz.Range = 13
+	luz.Brightness = 1.8
+	luz.Parent = torso
+	luz:SetAttribute("AngelSkin", true)
+	return f
+end
+
+local function hacerHalo(char, head)
+	local f = Instance.new("Folder")
+	f.Name = "HaloProcedural"
+	f.Parent = marcar(f)
+	local n = 18
+	for i = 1, n do
+		local a = (i / n) * math.pi * 2
+		local p = Instance.new("Part")
+		p.Size = Vector3.new(0.2, 0.12, 0.2)
+		p.Material = Enum.Material.Neon
+		p.Color = Color3.fromRGB(255, 208, 80)
+		p.CanCollide = false
+		p.CastShadow = false
+		p.TopSurface = Enum.SurfaceType.Smooth
+		p.BottomSurface = Enum.SurfaceType.Smooth
+		p.Parent = marcar(p)
+		local cf = head.CFrame * CFrame.new(math.cos(a) * 1.15, 1.2, math.sin(a) * 1.15)
+		p.CFrame = cf
+		local w = Instance.new("Weld")
+		w.Part0 = head
+		w.Part1 = p
+		w.C0 = head.CFrame:ToObjectSpace(cf)
+		w.Parent = p
+	end
+	return f
+end
+
+local function cargarAccesorio(id, char, alFallar)
+	task.spawn(function()
+		local ok, modelo = pcall(function() return InsertService:LoadAsset(id) end)
+		local acc = nil
+		if ok and modelo then
+			acc = modelo:FindFirstChildWhichIsA("Accessory", true) or modelo:FindFirstChildWhichIsA("Hat", true)
+		end
+		if acc and char.Parent then
+			marcar(acc)
+			acc.Parent = char
+			task.delay(1.2, function()
+				if acc.Parent and alFallar then
+					local h = acc:FindFirstChild("Handle")
+					if h and not h:FindFirstChildWhichIsA("Weld") and not h:FindFirstChildWhichIsA("AccessoryWeld") then
+						-- si el motor no lo soldó, dejamos el procedural
+					elseif alFallar then
+						alFallar()
+					end
+				end
+			end)
+		elseif alFallar then
+			alFallar()
+		end
+		if modelo then modelo:Destroy() end
+	end)
+end
+
+local function ponerSkin(idx)
+	local char = LP.Character
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	if not char or not hum then aviso("Sin personaje") return end
+	local torso = char:FindFirstChild("UpperTorso") or char:FindFirstChild("Torso")
+	local head = char:FindFirstChild("Head")
+	if not torso or not head then aviso("Rig no soportado") return end
+	local s = SKINS[idx]
+	if not s then return end
+
+	pcall(limpiarSkin, char)
+	if #orig == 0 then guardarOriginal(char) end
+	skinActiva = idx
+
+	local sh = Instance.new("Shirt")
+	sh.ShirtTemplate = "rbxassetid://" .. s.shirt
+	sh.Parent = marcar(sh)
+	sh.Parent = char
+
+	local pa = Instance.new("Pants")
+	pa.PantsTemplate = "rbxassetid://" .. s.pants
+	pa.Parent = marcar(pa)
+	pa.Parent = char
+
+	local alas = hacerAlas(char, torso)
+	local halo = hacerHalo(char, head)
+	cargarAccesorio(s.alas, char, function() if alas then alas:Destroy() end end)
+	cargarAccesorio(s.halo, char, function() if halo then halo:Destroy() end end)
+
+	for i, b in pairs(botones) do
+		b.BackgroundColor3 = (i == idx) and Color3.fromRGB(214, 178, 70) or Color3.fromRGB(32, 32, 36)
+		b.TextColor3 = (i == idx) and Color3.fromRGB(20, 20, 20) or Color3.fromRGB(240, 240, 240)
+	end
+	aviso("Skin: " .. s.nombre)
+end
+
+local function quitarSkin()
+	local char = LP.Character
+	if not char then return end
+	pcall(limpiarSkin, char)
+	for _, d in ipairs(orig) do
+		if d and not d.Parent then pcall(function() d.Parent = char end) end
+	end
+	local bc = char:FindFirstChildOfClass("BodyColors")
+	if bc and origColores then
+		local props = {"HeadColor3","TorsoColor3","LeftArmColor3","RightArmColor3","LeftLegColor3","RightLegColor3"}
+		for i, p in ipairs(props) do pcall(function() bc[p] = origColores[i] end) end
+	end
+	orig, origColores, skinActiva = {}, nil, nil
+	for _, b in pairs(botones) do
+		b.BackgroundColor3 = Color3.fromRGB(32, 32, 36)
+		b.TextColor3 = Color3.fromRGB(240, 240, 240)
+	end
+	aviso("Ropa original restaurada")
+end
+
+---------------------------------------------------------------------
+-- Botones
+---------------------------------------------------------------------
+for i, s in ipairs(SKINS) do
+	local b = Instance.new("TextButton")
+	b.Size = UDim2.new(1, 0, 0, 34)
+	b.LayoutOrder = i
+	b.BackgroundColor3 = Color3.fromRGB(32, 32, 36)
+	b.TextColor3 = Color3.fromRGB(240, 240, 240)
+	b.Font = Enum.Font.GothamBold
+	b.TextSize = 13
+	b.Text = s.nombre
+	b.Parent = lista
+	Instance.new("UICorner", b).CornerRadius = UDim.new(0, 7)
+	botones[i] = b
+	b.MouseButton1Click:Connect(function()
+		local ok, err = pcall(ponerSkin, i)
+		if not ok then aviso("Error al aplicar") end
+	end)
+end
+
+local quitar = Instance.new("TextButton")
+quitar.Size = UDim2.new(1, 0, 0, 32)
+quitar.LayoutOrder = 99
+quitar.BackgroundColor3 = Color3.fromRGB(120, 30, 30)
+quitar.TextColor3 = Color3.fromRGB(255, 235, 235)
+quitar.Font = Enum.Font.GothamBold
+quitar.TextSize = 13
+quitar.Text = "Quitar skin / ropa original"
+quitar.Parent = lista
+Instance.new("UICorner", quitar).CornerRadius = UDim.new(0, 7)
+quitar.MouseButton1Click:Connect(function()
+	pcall(quitarSkin)
+end)
+
+local alto = Instance.new("TextLabel")
+alto.Size = UDim2.new(1, 0, 0, 20)
+alto.LayoutOrder = 100
+alto.BackgroundTransparency = 1
+alto.Font = Enum.Font.Gotham
+alto.TextSize = 11
+alto.TextColor3 = Color3.fromRGB(150, 150, 150)
+alto.Text = "se re-aplica al respawnear"
+alto.Parent = lista
+
+marco.Size = UDim2.fromOffset(206, 34 + 4 * 40 + 32 + 20 + 30)
+
+abrir.MouseButton1Click:Connect(function()
+	marco.Visible = not marco.Visible
+end)
+cerrar.MouseButton1Click:Connect(function()
+	marco.Visible = false
+end)
+
+-- arrastrar
+local arrastrando = false
+titulo.InputBegan:Connect(function(i)
+	if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
+		arrastrando = true
+	end
+end)
+titulo.InputEnded:Connect(function(i)
+	if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
+		arrastrando = false
+	end
+end)
+game:GetService("UserInputService").InputChanged:Connect(function(i)
+	if arrastrando and (i.UserInputType == Enum.UserInputType.MouseMovement or i.UserInputType == Enum.UserInputType.Touch) then
+		marco.Position = UDim2.new(0, marco.AbsolutePosition.X + i.Delta.X, 0, marco.AbsolutePosition.Y + i.Delta.Y)
+	end
+end)
+
+-- respawn: re-aplica la skin activa
+LP.CharacterAdded:Connect(function()
+	orig, origColores = {}, nil
+	if skinActiva then
+		local idx = skinActiva
+		task.wait(1.2)
+		pcall(ponerSkin, idx)
+	end
+end)
