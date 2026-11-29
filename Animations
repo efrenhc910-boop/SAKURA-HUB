@@ -1,22 +1,61 @@
---[[ COPIAR AVATAR - aplicacion por piezas ]]
+--=====================================================================
+--=========================== EDITABLE ================================
+--=====================================================================
+local CONFIG = {
+	titulo        = "SKINS",
+	tituloBoton   = "ID",
+	textoAplicar  = "APLICAR ID",
+	textoQuitar   = "Quitar / avatar original",
+	placeholder   = "pega UserId o link",
+
+	ancho         = 238,   -- ancho del panel
+	alto          = 430,   -- alto del panel
+	altoBoton     = 27,    -- alto de cada botón de skin
+	altoSeccion   = 16,    -- alto de cada título de sección
+
+	colorFondo    = Color3.fromRGB(14, 14, 16),
+	colorBoton    = Color3.fromRGB(32, 32, 36),
+	colorTexto    = Color3.fromRGB(235, 235, 235),
+	colorAcento   = Color3.fromRGB(214, 178, 70),
+	colorQuitar   = Color3.fromRGB(120, 30, 30),
+	colorSeccion  = Color3.fromRGB(150, 150, 150),
+
+	reintentar    = true,  -- re-aplica a los 2.5s por si el servidor lo revierte
+}
+
+-- Secciones y slots. Puedes agregar, quitar o renombrar libremente.
+local SECCIONES = {
+	{
+		nombre = "FEMENINAS",
+		skins = {
+			{n = "Angel blanco",   id = "80497823"},
+			{n = "Angel cute",     id = "326801"},
+			{n = "Normal rosa",    id = "142541386"},
+			{n = "Gotica alas",    id = "1081908224"},
+			{n = "Gotica",         id = "553763074"},
+		},
+	},
+	{
+		nombre = "MASCULINAS",
+		skins = {
+			{n = "La tuya",        id = "5720930360"},
+			{n = "Anime espada",   id = "724940166"},
+			{n = "Anime",          id = "3416806815"},
+			{n = "Militar cap",    id = "9139905117"},
+			{n = "Casual playera", id = "3494166278"},
+		},
+	},
+}
+
+--=====================================================================
+--======================== FIN EDITABLE ===============================
+--=====================================================================
+
 local Players = game:GetService("Players")
 local InsertService = game:GetService("InsertService")
 local HttpService = game:GetService("HttpService")
 local LP = Players.LocalPlayer
 local UIS = game:GetService("UserInputService")
-
-local SLOTS = {
-	{n = "Angel blanco",   id = "80497823"},
-	{n = "Angel cute",     id = "326801"},
-	{n = "Normal rosa",    id = "142541386"},
-	{n = "Gotica alas",    id = "1081908224"},
-	{n = "Gotica",         id = "553763074"},
-	{n = "La tuya",        id = "5720930360"},
-	{n = "Anime espada",   id = "724940166"},
-	{n = "Anime",          id = "3416806815"},
-	{n = "Militar cap",    id = "9139905117"},
-	{n = "Casual playera", id = "3494166278"},
-}
 
 local ACC = {[8]=true,[41]=true,[42]=true,[43]=true,[44]=true,[45]=true,[46]=true,[47]=true,
 	[65]=true,[66]=true,[67]=true,[72]=true,[76]=true,[77]=true}
@@ -41,26 +80,26 @@ abrir.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 abrir.TextColor3 = Color3.fromRGB(190, 150, 40)
 abrir.Font = Enum.Font.GothamBlack
 abrir.TextSize = 20
-abrir.Text = "ID"
+abrir.Text = CONFIG.tituloBoton
 abrir.Parent = gui
 Instance.new("UICorner", abrir).CornerRadius = UDim.new(1, 0)
 
 local marco = Instance.new("Frame")
-marco.Size = UDim2.fromOffset(238, 430)
-marco.Position = UDim2.new(0, 14, 0.5, -215)
-marco.BackgroundColor3 = Color3.fromRGB(14, 14, 16)
+marco.Size = UDim2.fromOffset(CONFIG.ancho, CONFIG.alto)
+marco.Position = UDim2.new(0, 14, 0.5, -CONFIG.alto / 2)
+marco.BackgroundColor3 = CONFIG.colorFondo
 marco.BorderSizePixel = 0
 marco.Visible = false
 marco.Parent = gui
 Instance.new("UICorner", marco).CornerRadius = UDim.new(0, 10)
 local borde = Instance.new("UIStroke", marco)
-borde.Color = Color3.fromRGB(214, 178, 70)
+borde.Color = CONFIG.colorAcento
 borde.Thickness = 1.5
 
 local titulo = Instance.new("TextLabel")
 titulo.Size = UDim2.new(1, -46, 0, 30)
 titulo.BackgroundTransparency = 1
-titulo.Text = "SKINS"
+titulo.Text = CONFIG.titulo
 titulo.TextColor3 = Color3.fromRGB(255, 220, 120)
 titulo.Font = Enum.Font.GothamBlack
 titulo.TextSize = 13
@@ -82,7 +121,7 @@ lista.Position = UDim2.new(0, 10, 0, 34)
 lista.BackgroundTransparency = 1
 lista.BorderSizePixel = 0
 lista.ScrollBarThickness = 3
-lista.CanvasSize = UDim2.new(0, 0, 0, 620)
+lista.CanvasSize = UDim2.new(0, 0, 0, 0)
 lista.Parent = marco
 local ll = Instance.new("UIListLayout", lista)
 ll.Padding = UDim.new(0, 5)
@@ -217,14 +256,12 @@ local function ponerAvatar(userId, silencioso)
 	activo = userId
 	limpiarTodo(char)
 
-	-- cuerpo: intento con descripcion, aislado
 	pcall(function()
 		local desc = Players:GetHumanoidDescriptionFromUserId(userId)
 		hum:ApplyDescription(desc)
 	end)
 	limpiarTodo(char)
 
-	-- colores
 	local bc = char:FindFirstChildOfClass("BodyColors")
 	if bc and datos.bodyColors then
 		pcall(function()
@@ -237,7 +274,6 @@ local function ponerAvatar(userId, silencioso)
 		end)
 	end
 
-	-- escalas
 	if datos.scales then
 		pcall(function()
 			hum.HeightScale = datos.scales.height or 1
@@ -249,7 +285,6 @@ local function ponerAvatar(userId, silencioso)
 		end)
 	end
 
-	-- ropa y accesorios
 	local puestos = 0
 	for _, item in ipairs(datos.assets) do
 		local tipo = item.assetType and item.assetType.id
@@ -324,13 +359,14 @@ local function restaurar()
 end
 
 ---------------------------------------------------------------------
--- Controles
+-- Construccion de la lista
 ---------------------------------------------------------------------
 local caja = Instance.new("TextBox")
 caja.Size = UDim2.new(1, 0, 0, 28)
+caja.LayoutOrder = -2
 caja.BackgroundColor3 = Color3.fromRGB(30, 30, 34)
 caja.TextColor3 = Color3.fromRGB(240, 240, 240)
-caja.PlaceholderText = "pega UserId o link"
+caja.PlaceholderText = CONFIG.placeholder
 caja.PlaceholderColor3 = Color3.fromRGB(120, 120, 120)
 caja.Font = Enum.Font.Gotham
 caja.TextSize = 12
@@ -341,11 +377,12 @@ Instance.new("UICorner", caja).CornerRadius = UDim.new(0, 7)
 
 local aplicarBtn = Instance.new("TextButton")
 aplicarBtn.Size = UDim2.new(1, 0, 0, 28)
-aplicarBtn.BackgroundColor3 = Color3.fromRGB(214, 178, 70)
+aplicarBtn.LayoutOrder = -1
+aplicarBtn.BackgroundColor3 = CONFIG.colorAcento
 aplicarBtn.TextColor3 = Color3.fromRGB(20, 20, 20)
 aplicarBtn.Font = Enum.Font.GothamBlack
 aplicarBtn.TextSize = 12
-aplicarBtn.Text = "APLICAR ID"
+aplicarBtn.Text = CONFIG.textoAplicar
 aplicarBtn.Parent = lista
 Instance.new("UICorner", aplicarBtn).CornerRadius = UDim.new(0, 7)
 
@@ -355,58 +392,70 @@ aplicarBtn.MouseButton1Click:Connect(function()
 	pcall(ponerAvatar, tonumber(n))
 end)
 
-local function seccion(txt)
+local botones = {}
+local orden = 0
+local altoCanvas = 70
+
+for _, seccion in ipairs(SECCIONES) do
 	local l = Instance.new("TextLabel")
-	l.Size = UDim2.new(1, 0, 0, 16)
+	l.Size = UDim2.new(1, 0, 0, CONFIG.altoSeccion)
 	l.BackgroundTransparency = 1
-	l.Text = txt
-	l.TextColor3 = Color3.fromRGB(150, 150, 150)
+	l.Text = seccion.nombre
+	l.TextColor3 = CONFIG.colorSeccion
 	l.Font = Enum.Font.GothamBold
 	l.TextSize = 10
+	l.LayoutOrder = orden
 	l.Parent = lista
+	orden = orden + 1
+	altoCanvas = altoCanvas + CONFIG.altoSeccion + 5
+
+	for _, skin in ipairs(seccion.skins) do
+		local b = Instance.new("TextButton")
+		b.Size = UDim2.new(1, 0, 0, CONFIG.altoBoton)
+		b.BackgroundColor3 = CONFIG.colorBoton
+		b.TextColor3 = CONFIG.colorTexto
+		b.Font = Enum.Font.GothamBold
+		b.TextSize = 12
+		b.Text = skin.n .. "  (" .. skin.id .. ")"
+		b.LayoutOrder = orden
+		b.Parent = lista
+		Instance.new("UICorner", b).CornerRadius = UDim.new(0, 7)
+		altoCanvas = altoCanvas + CONFIG.altoBoton + 5
+
+		local idx = #botones + 1
+		botones[idx] = { boton = b, skin = skin }
+		orden = orden + 1
+
+		b.MouseButton1Click:Connect(function()
+			if skin.id ~= "" then pcall(ponerAvatar, tonumber(skin.id)) end
+		end)
+		b.MouseButton2Click:Connect(function()
+			local n = string.match(caja.Text or "", "%d+")
+			if not n then aviso("Escribe una ID primero") return end
+			skin.id = n
+			b.Text = skin.n .. "  (" .. n .. ")"
+			aviso("Guardado")
+		end)
+	end
 end
-
-seccion("FEMENINAS")
-
-local botones = {}
-local function crearBoton(idx, etiqueta)
-	local b = Instance.new("TextButton")
-	b.Size = UDim2.new(1, 0, 0, 27)
-	b.BackgroundColor3 = Color3.fromRGB(32, 32, 36)
-	b.TextColor3 = Color3.fromRGB(235, 235, 235)
-	b.Font = Enum.Font.GothamBold
-	b.TextSize = 12
-	b.Text = etiqueta
-	b.Parent = lista
-	Instance.new("UICorner", b).CornerRadius = UDim.new(0, 7)
-	botones[idx] = b
-	b.MouseButton1Click:Connect(function()
-		if SLOTS[idx].id ~= "" then pcall(ponerAvatar, tonumber(SLOTS[idx].id)) end
-	end)
-	b.MouseButton2Click:Connect(function()
-		local n = string.match(caja.Text or "", "%d+")
-		if not n then aviso("Escribe una ID primero") return end
-		SLOTS[idx].id = n
-		b.Text = SLOTS[idx].n .. "  (" .. n .. ")"
-		aviso("Guardado")
-	end)
-end
-
-for i = 1, 5 do crearBoton(i, SLOTS[i].n .. "  (" .. SLOTS[i].id .. ")") end
-seccion("MASCULINAS")
-for i = 6, 10 do crearBoton(i, SLOTS[i].n .. "  (" .. SLOTS[i].id .. ")") end
 
 local quitar = Instance.new("TextButton")
 quitar.Size = UDim2.new(1, 0, 0, 28)
-quitar.BackgroundColor3 = Color3.fromRGB(120, 30, 30)
+quitar.LayoutOrder = orden
+quitar.BackgroundColor3 = CONFIG.colorQuitar
 quitar.TextColor3 = Color3.fromRGB(255, 235, 235)
 quitar.Font = Enum.Font.GothamBold
 quitar.TextSize = 12
-quitar.Text = "Quitar / avatar original"
+quitar.Text = CONFIG.textoQuitar
 quitar.Parent = lista
 Instance.new("UICorner", quitar).CornerRadius = UDim.new(0, 7)
 quitar.MouseButton1Click:Connect(function() pcall(restaurar) end)
 
+lista.CanvasSize = UDim2.new(0, 0, 0, altoCanvas)
+
+---------------------------------------------------------------------
+-- Abrir / cerrar / arrastrar
+---------------------------------------------------------------------
 abrir.MouseButton1Click:Connect(function() marco.Visible = not marco.Visible end)
 cerrar.MouseButton1Click:Connect(function() marco.Visible = false end)
 
@@ -433,6 +482,8 @@ LP.CharacterAdded:Connect(function()
 		local id = activo
 		task.wait(1.5)
 		pcall(ponerAvatar, id, true)
-		task.delay(2.5, function() pcall(ponerAvatar, id, true) end)
+		if CONFIG.reintentar then
+			task.delay(2.5, function() pcall(ponerAvatar, id, true) end)
+		end
 	end
 end)
