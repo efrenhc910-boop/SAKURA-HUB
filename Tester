@@ -1,54 +1,101 @@
 --==================================================
 --            DESTROYA HUB  •  RIVALS
---     reconstrucción v0.56261  •  archivo único
+--     reconstrucción v0.61441  •  archivo único
 --==================================================
---  Arranque y fondo ......... Destroya
---  Forma del menú ........... Free
---  Lógica de funciones ...... Tester, reparada
---  Animación de vuelo ....... ScriptBlox
---  Anim Pack ................ Delta (integrado)
+--  Menú completo ......... Free (copiado entero)
+--  Funciones ............. Tester, reparada
+--  Arranque y candado .... Destroya
+--  Animación de vuelo .... ScriptBlox
+--  Sin imágenes, sin packs, sin TP de lista.
 --
---  v0.56261
---   · Gold skin aplica Anim Pack (selector + on/off)
---   · Pack pausado durante el vuelo
---   · Fondo del menú con imagen 120892572572124
---   · Fondo de botones con imagen 116179836990585
---   · Decoraciones: solo Gold skin (aura + luz de piso)
---   · ESP de jugadores en rojo
+--  v0.61441
+--   · Menú de Free copiado completo
+--   · Fondo de color sólido, cero imágenes
+--   · Se quitó el motor de anim packs
+--   · Gold skin solo cambia la caminata a ninja
 --
---  VERSIÓN: 0.56261
---  Regla: +5180 por edición → 0.61441, 0.66621, ...
+--  VERSIÓN: 0.61441
+--  Regla: +5180 por edición → 0.66621, 0.71801, ...
 --  Al cruzar el bloque de 10 000 se sube a v3.00001.
 --==================================================
 
-if not game:IsLoaded() then
-    pcall(function() game.Loaded:Wait() end)
-end
+if not game:IsLoaded() then game.Loaded:Wait() end
 
 --##################################################
---#  B1  •  SERVICIOS Y CONSTANTES
+--#  B1  •  SERVICIOS Y TEMA (Free)
 --##################################################
-local Players          = game:GetService("Players")
-local TweenService     = game:GetService("TweenService")
+local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
-local Workspace        = game:GetService("Workspace")
-local RunService       = game:GetService("RunService")
-local Lighting         = game:GetService("Lighting")
-local TextService      = game:GetService("TextService")
-local GuiService       = game:GetService("GuiService")
-local ContentProvider  = game:GetService("ContentProvider")
+local Workspace = game:GetService("Workspace")
+local RunService = game:GetService("RunService")
+local Lighting = game:GetService("Lighting")
+local GuiService = game:GetService("GuiService")
+local TextService = game:GetService("TextService")
 
 local player = Players.LocalPlayer
-local vueltas = 0
-while not player and vueltas < 250 do
-    task.wait(0.1)
-    vueltas += 1
+while not player do
+    task.wait()
     player = Players.LocalPlayer
 end
-if not player then
-    warn("[DestroyaHub] B1 / LocalPlayer no disponible")
-    return
+local playerGui = player:WaitForChild("PlayerGui")
+
+local function getGuiParent()
+    local ok, ui = pcall(function() return gethui and gethui() end)
+    if ok and ui then return ui end
+    local okCore, core = pcall(function() return game:GetService("CoreGui") end)
+    if okCore and core then
+        local canUse = pcall(function()
+            local f = Instance.new("Folder")
+            f.Parent = core
+            f:Destroy()
+        end)
+        if canUse then return core end
+    end
+    return playerGui
 end
+
+local guiParent = getGuiParent()
+for _, container in ipairs({ guiParent, playerGui }) do
+    for _, name in ipairs({ "DestroyaHub", "EfrenHub" }) do
+        local old = container:FindFirstChild(name)
+        if old then old:Destroy() end
+    end
+end
+pcall(function() RunService:UnbindFromRenderStep("TargetCamera") end)
+pcall(function() RunService:UnbindFromRenderStep("DestroyaCam") end)
+
+local Screen = Instance.new("ScreenGui")
+Screen.Name = "DestroyaHub"
+Screen.ResetOnSpawn = false
+Screen.IgnoreGuiInset = true
+Screen.DisplayOrder = 9999
+Screen.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+Screen.Parent = guiParent
+
+--##################################################
+--#  CONFIG
+--##################################################
+local CONFIG = {
+    VERSION      = "0.61441",
+    ESP_MAX      = 170,
+    ESP_TICK     = 0.12,
+    MAX_TARGETS  = 8,
+    BOT_RANGE    = 60,
+    HIDE_RADIUS  = 400,
+    WALL_RADIUS  = 140,
+    WALL_ALPHA   = 0.62,
+    STRUCT_LIMIT = 320,
+    JUMP_HEIGHT  = 17,
+    FLY_SPEED    = 70,
+    MENU_T       = 0.30,
+    BTN_T        = 0.55,
+    BTN_T_ON     = 0.38,
+    CELL_H       = 34,
+    CELL_GAP     = 12,
+    DISCORD      = "https://discord.gg/ykHwgmQnD",
+    NINJA_WALK   = "rbxassetid://656121766",
+}
 
 local function pickFont(name, fallback)
     local ok, f = pcall(function() return Enum.Font[name] end)
@@ -56,158 +103,33 @@ local function pickFont(name, fallback)
 end
 
 local F = {
-    title   = pickFont("Creepster", Enum.Font.GothamBlack),
-    head    = pickFont("Oswald", Enum.Font.GothamBold),
+    title = pickFont("Creepster", Enum.Font.GothamBlack),
+    head = pickFont("Oswald", Enum.Font.GothamBold),
     section = pickFont("Michroma", Enum.Font.GothamBold),
-    body    = Enum.Font.GothamMedium,
-    bold    = Enum.Font.GothamBold,
+    body = Enum.Font.GothamMedium,
+    bold = Enum.Font.GothamBold,
+}
+
+local AGUA = {
+    Acc = Color3.fromRGB(120, 224, 250), Acc2 = Color3.fromRGB(200, 246, 255),
+    Dark = Color3.fromRGB(10, 26, 34), Panel = Color3.fromRGB(16, 40, 52),
+    Row = Color3.fromRGB(130, 210, 232), Off = Color3.fromRGB(78, 140, 160),
+    Tab = Color3.fromRGB(22, 52, 64),
 }
 
 local C = {
-    White   = Color3.fromRGB(240, 252, 255),
-    Gray    = Color3.fromRGB(168, 208, 220),
-    Plus    = Color3.fromRGB(60, 220, 120),
-    Minus   = Color3.fromRGB(255, 60, 80),
-    Acc     = Color3.fromRGB(120, 224, 250),
-    Acc2    = Color3.fromRGB(200, 246, 255),
-    Dark    = Color3.fromRGB(10, 26, 34),
-    Panel   = Color3.fromRGB(16, 40, 52),
-    Row     = Color3.fromRGB(130, 210, 232),
-    Off     = Color3.fromRGB(78, 140, 160),
-    Tab     = Color3.fromRGB(22, 52, 64),
-    RowOn   = Color3.fromRGB(96, 178, 198),
-    Oro     = Color3.fromRGB(255, 196, 60),
-    OroClaro= Color3.fromRGB(255, 234, 160),
-    Rojo    = Color3.fromRGB(255, 70, 90),
-    Carbon  = Color3.fromRGB(20, 20, 24),
-    CarbonD = Color3.fromRGB(9, 9, 11),
+    White = Color3.fromRGB(240, 252, 255), Gray = Color3.fromRGB(168, 208, 220),
+    Plus = Color3.fromRGB(60, 220, 120), Minus = Color3.fromRGB(255, 60, 80),
+    Oro = Color3.fromRGB(255, 196, 60), OroClaro = Color3.fromRGB(255, 234, 160),
+    Rojo = Color3.fromRGB(255, 70, 90),
 }
 
-local GLOW    = Color3.fromRGB(140, 232, 255)
-local HOME    = UDim2.fromScale(0.5, 0.5)
-local BASE_W  = 480
-local BASE_H  = 340
-local HEADER_H = 46
-
--- ESP en rojo
 local ESP_FILL = Color3.fromRGB(255, 30, 45)
 local ESP_LINE = Color3.fromRGB(255, 145, 145)
 local ESP_DARK = Color3.fromRGB(96, 0, 10)
 
---═══ FIN DEL BLOQUE B1 ═══
-
---##################################################
---#  B1b  •  CONFIG
---##################################################
-local CONFIG = {
-    VERSION      = "0.56261",
-    ESP_MAX      = 150,
-    ESP_TICK     = 0.12,
-    MAX_TARGETS  = 8,
-    BOT_RANGE    = 60,
-    HIDE_RADIUS  = 400,
-    WALL_RADIUS  = 170,
-    WALL_ALPHA   = 0.62,
-    STRUCT_LIMIT = 320,
-    JUMP_HEIGHT  = 17,
-    FLY_SPEED    = 70,
-    BTN_T        = 0.55,
-    BTN_T_ON     = 0.38,
-    CELL_H       = 34,
-    CELL_GAP     = 12,
-    DISCORD      = "https://discord.gg/ykHwgmQnD",
-    IMAGEN_FONDO = "120892572572124",
-    IMAGEN_BOTON = "116179836990585",
-    PACK_DEFECTO = "Superhero",
-}
-
---═══ FIN DEL BLOQUE B1b ═══
-
---##################################################
---#  B1c  •  ESTADO, UI Y ADELANTOS
---##################################################
-local S = {
-    esp = false,
-    bot = false,
-    target = nil,
-    fijado = nil,
-    tp = false,
-    infJump = false,
-    noclip = false,
-    fly = false,
-    up = false,
-    down = false,
-    boost = false,
-    walls = false,
-    jumpPower = false,
-    jumpPrevio = nil,
-    noche = false,
-    rosa = false,
-    neon = false,
-    glow = false,
-    gold = false,
-    tag = true,
-    hideNames = false,
-}
-
-local UI = {
-    open = true,
-    size = 1,
-    anim = true,
-    autoLow = false,
-    lowApplied = false,
-    dead = false,
-    closing = false,
-    fit = 1,
-    filter = "",
-    animOn = true,
-    pack = CONFIG.PACK_DEFECTO,
-    setScrollLock = nil,
-    setStatus = nil,
-    refreshLists = nil,
-    showCamStop = nil,
-    showFijoStop = nil,
-    setRingPulse = nil,
-    botToggle = nil,
-    noclipToggle = nil,
-    wallsToggle = nil,
-    nocheToggle = nil,
-    rosaToggle = nil,
-    tagToggle = nil,
-    goldToggle = nil,
-    auraToggle = nil,
-    espToggle = nil,
-    hideToggle = nil,
-    flyToggle = nil,
-    jumpToggle = nil,
-    infJumpToggle = nil,
-    boostToggle = nil,
-    neonToggle = nil,
-    glowToggle = nil,
-    animToggle = nil,
-    packPintar = nil,
-}
-
-local conns = {}
-
-local Screen
-local MenuScale
-local setNoclip, setWalls, setFpsBoost, setFly, setJump
-local setNoche, setRosa, setNeon, setGlow, setGold, setAura
-local aplicarTag, quitarTag
-local setBot, seleccionar, fijar, soltarFijo, tpSeleccionados, stopTP
-local quitarTodasDecos
-local animApply, animStop, animRefrescar
-local repararSistema, reiniciarInterfaz
-
---═══ FIN DEL BLOQUE B1c ═══
-
---##################################################
---#  B1d  •  UTILIDADES
---##################################################
-local function alive()
-    return not UI.dead and Screen ~= nil and Screen.Parent ~= nil
-end
+local UI = { open = true, size = 1, anim = true }
+local binds, painters, slowPainters, conns = {}, {}, {}, {}
 
 local function track(c)
     conns[#conns + 1] = c
@@ -215,25 +137,60 @@ local function track(c)
 end
 
 local function bind(obj, prop, key)
-    if obj and C[key] then obj[prop] = C[key] end
+    binds[#binds + 1] = { obj, prop, key }
+    obj[prop] = C[key]
     return obj
 end
 
-local function tween(obj, props, time, style, dir)
-    if not obj or not obj.Parent then return nil end
-    local ok, t = pcall(function()
-        return TweenService:Create(
-            obj,
-            TweenInfo.new(time or 0.2, style or Enum.EasingStyle.Quint,
-                dir or Enum.EasingDirection.Out),
-            props
-        )
+local function onTheme(fn)
+    painters[#painters + 1] = fn
+    fn()
+end
+
+local function onThemeSlow(fn)
+    slowPainters[#slowPainters + 1] = fn
+end
+
+local slowToken = 0
+local function scheduleSlow()
+    slowToken += 1
+    local mine = slowToken
+    task.delay(0.45, function()
+        if mine ~= slowToken then return end
+        for i = 1, #slowPainters do pcall(slowPainters[i]) end
     end)
-    if ok and t then
-        pcall(function() t:Play() end)
-        return t
-    end
-    return nil
+end
+
+local function applyTheme(t)
+    for k, v in pairs(t) do C[k] = v end
+    C.RowOn = t.Row:Lerp(t.Acc, 0.3)
+    C.Btn = t.Acc:Lerp(t.Dark, 0.5)
+    pcall(function()
+        for i = 1, #binds do
+            local b = binds[i]
+            b[1][b[2]] = C[b[3]]
+        end
+    end)
+    for i = 1, #painters do pcall(painters[i]) end
+    scheduleSlow()
+end
+applyTheme(AGUA)
+
+local function makeTheme(h, s, v)
+    local acc = Color3.fromHSV(h, s, math.max(v, 0.55))
+    return {
+        Acc = acc, Acc2 = acc:Lerp(Color3.new(1, 1, 1), 0.4),
+        Dark = Color3.fromHSV(h, s * 0.7, 0.09), Panel = Color3.fromHSV(h, s * 0.7, 0.14),
+        Row = Color3.fromHSV(h, s * 0.7, 0.22), Off = Color3.fromHSV(h, s * 0.5, 0.30),
+        Tab = Color3.fromHSV(h, s * 0.7, 0.17),
+    }
+end
+
+local function tween(obj, props, time, style, dir)
+    local t = TweenService:Create(obj,
+        TweenInfo.new(time or 0.2, style or Enum.EasingStyle.Quint, dir or Enum.EasingDirection.Out), props)
+    t:Play()
+    return t
 end
 
 local function corner(obj, r)
@@ -256,10 +213,10 @@ end
 local function plain(parent, text, size, font, color, pos, sz, alignX)
     local l = Instance.new("TextLabel")
     l.BackgroundTransparency = 1
-    l.Text = text or ""
-    l.TextSize = size or 12
-    l.Font = font or F.body
-    l.TextColor3 = color or C.White
+    l.Text = text
+    l.TextSize = size
+    l.Font = font
+    l.TextColor3 = color
     l.TextXAlignment = alignX or Enum.TextXAlignment.Left
     if pos then l.Position = pos end
     if sz then l.Size = sz end
@@ -268,15 +225,19 @@ local function plain(parent, text, size, font, color, pos, sz, alignX)
 end
 
 local function mkLabel(parent, text, size, font, key, pos, sz, alignX)
-    local l = plain(parent, text, size, font, C[key] or C.White, pos, sz, alignX)
-    bind(l, "TextColorKey" == "x" and "TextColor3" or "TextColor3", key)
+    local l = plain(parent, text, size, font, C[key], pos, sz, alignX)
+    bind(l, "TextColor3", key)
     return l
 end
 
 local function isPointer(input)
-    if not input then return false end
     return input.UserInputType == Enum.UserInputType.Touch
         or input.UserInputType == Enum.UserInputType.MouseButton1
+end
+
+local function screenPos(input)
+    local inset = GuiService:GetGuiInset()
+    return Vector2.new(input.Position.X + inset.X, input.Position.Y + inset.Y)
 end
 
 local orderN = 0
@@ -285,20 +246,12 @@ local function nextOrder()
     return orderN
 end
 
-local errCount = {}
-local function safe(fn, label, bloque)
-    label = tostring(label or "?")
-    local sitio = tostring(bloque or "?")
+local function safe(fn, label)
     return function(...)
         local ok, err = pcall(fn, ...)
         if not ok then
-            local n = (errCount[label] or 0) + 1
-            errCount[label] = n
-            if n <= 5 or n % 50 == 0 then
-                warn("[DestroyaHub] B" .. sitio .. " / " .. label .. ": " .. tostring(err))
-            end
+            warn("[DestroyaHub] error en " .. tostring(label) .. ": " .. tostring(err))
         end
-        return ok
     end
 end
 
@@ -310,9 +263,7 @@ local function debounced(fn)
         task.defer(function()
             pending = false
             local ok, err = pcall(fn)
-            if not ok then
-                warn("[DestroyaHub] B1d / debounced: " .. tostring(err))
-            end
+            if not ok then warn("[DestroyaHub] " .. tostring(err)) end
         end)
     end
 end
@@ -320,7 +271,7 @@ end
 local function verify(name, fn)
     local ok, res = pcall(fn)
     if not ok or res == false then
-        warn("[DestroyaHub] B13 / verify: falló " .. name)
+        warn("[DestroyaHub] verify: falló " .. name)
         return false
     end
     return true
@@ -329,187 +280,57 @@ end
 local function squish(btn, depth)
     local sc = Instance.new("UIScale")
     sc.Parent = btn
-    btn.InputBegan:Connect(safe(function(i)
-        if isPointer(i) then
-            tween(sc, { Scale = depth or 0.95 }, 0.08, Enum.EasingStyle.Quad)
-        end
-    end, "squish", 1))
-    btn.InputEnded:Connect(safe(function(i)
-        if isPointer(i) then
-            tween(sc, { Scale = 1 }, 0.22, Enum.EasingStyle.Back)
-        end
-    end, "squish", 1))
+    btn.InputBegan:Connect(function(i)
+        if isPointer(i) then tween(sc, { Scale = depth or 0.95 }, 0.08, Enum.EasingStyle.Quad) end
+    end)
+    btn.InputEnded:Connect(function(i)
+        if isPointer(i) then tween(sc, { Scale = 1 }, 0.22, Enum.EasingStyle.Back) end
+    end)
     return sc
 end
 
 local activeDrag, activeInput, activeEnd
-
 local function endDrag()
+    if not activeDrag then return end
     local fin = activeEnd
     activeDrag, activeInput, activeEnd = nil, nil, nil
-    if UI.setScrollLock then pcall(UI.setScrollLock, false) end
+    if UI.setScrollLock then UI.setScrollLock(false) end
     if fin then pcall(fin) end
 end
-
 local function beginDrag(input, handler, lockScroll, onEnd)
-    if not input or not handler then return end
     endDrag()
     activeDrag, activeInput, activeEnd = handler, input, onEnd
-    if lockScroll and UI.setScrollLock then pcall(UI.setScrollLock, true) end
+    if lockScroll and UI.setScrollLock then UI.setScrollLock(true) end
 end
-
-local function mismoPuntero(input)
-    if not activeInput then return false end
-    if input == activeInput then return true end
-    return activeInput.UserInputType == Enum.UserInputType.MouseButton1
-        and input.UserInputType == Enum.UserInputType.MouseMovement
-end
-
-track(UserInputService.InputChanged:Connect(safe(function(input)
-    if not activeDrag then return end
-    if not mismoPuntero(input) then return end
-    local ok, err = pcall(activeDrag, input)
-    if not ok then
+track(UserInputService.InputChanged:Connect(function(input)
+    if activeDrag and (input == activeInput or input.UserInputType == Enum.UserInputType.MouseMovement) then
+        local ok, err = pcall(activeDrag, input)
+        if not ok then
+            endDrag()
+            warn("[DestroyaHub] arrastre: " .. tostring(err))
+        end
+    end
+end))
+track(UserInputService.InputEnded:Connect(function(input)
+    if activeDrag and (input == activeInput or input.UserInputType == Enum.UserInputType.MouseButton1) then
         endDrag()
-        warn("[DestroyaHub] B1d / arrastre: " .. tostring(err))
     end
-end, "drag", 1)))
-
-track(UserInputService.InputEnded:Connect(safe(function(input)
-    if not activeDrag then return end
-    if mismoPuntero(input) then endDrag() end
-end, "dragEnd", 1)))
-
-track(UserInputService.WindowFocusReleased:Connect(function() endDrag() end))
-
---═══ FIN DEL BLOQUE B1d ═══
---##################################################
---#  B2  •  ARRANQUE Y CANDADO
---##################################################
-local playerGui = player:FindFirstChildOfClass("PlayerGui")
-local intentos = 0
-while not playerGui and intentos < 80 do
-    task.wait(0.25)
-    intentos += 1
-    playerGui = player:FindFirstChildOfClass("PlayerGui")
-end
-if not playerGui then
-    local ok, w = pcall(function() return player:WaitForChild("PlayerGui", 20) end)
-    if ok and w then playerGui = w end
-end
-if not playerGui then
-    warn("[DestroyaHub] B2 / PlayerGui no disponible")
-    return
-end
-
-local function obtenerPadres()
-    local lista = { playerGui }
-    local okHui, ui = pcall(function() return gethui and gethui() end)
-    if okHui and ui and ui ~= playerGui then lista[#lista + 1] = ui end
-    local okCore, core = pcall(function() return game:GetService("CoreGui") end)
-    if okCore and core and core ~= playerGui then lista[#lista + 1] = core end
-    return lista
-end
-
-local PADRES = obtenerPadres()
-
-local function colgar(inst)
-    if not inst then return false end
-    for _, padre in ipairs(PADRES) do
-        local ok = pcall(function() inst.Parent = padre end)
-        if ok and inst.Parent ~= nil then return true end
-    end
-    return false
-end
-
-for _, container in ipairs(PADRES) do
-    for _, name in ipairs({ "DestroyaHub", "EfrenHub", "DestroyaAviso", "AnimOverride" }) do
-        local old = container:FindFirstChild(name)
-        if old then pcall(function() old:Destroy() end) end
-    end
-end
-
-pcall(function() RunService:UnbindFromRenderStep("TargetCamera") end)
-pcall(function() RunService:UnbindFromRenderStep("DestroyaCam") end)
-
-Screen = Instance.new("ScreenGui")
-Screen.Name = "DestroyaHub"
-Screen.ResetOnSpawn = false
-Screen.IgnoreGuiInset = true
-Screen.DisplayOrder = 2147483647
-Screen.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-Screen.Enabled = true
-
-if not colgar(Screen) then
-    warn("[DestroyaHub] B2 / no pude colgar el ScreenGui, forzando PlayerGui")
-    pcall(function() Screen.Parent = playerGui end)
-    pcall(function() Screen.Enabled = true end)
-    pcall(function() Screen.DisplayOrder = 2147483647 end)
-end
-if Screen.Parent == nil then
-    pcall(function() Screen.Parent = playerGui end)
-end
-
-local RIVALS_ID    = 6035872082
-local RIVALS_PLACE = 17625359962
-
-local function dentroDeRivals()
-    return game.GameId == RIVALS_ID or game.PlaceId == RIVALS_PLACE
-end
-
-if not dentroDeRivals() then
-    pcall(function()
-        local aviso = Instance.new("ScreenGui")
-        aviso.Name = "DestroyaAviso"
-        aviso.ResetOnSpawn = false
-        aviso.IgnoreGuiInset = true
-        aviso.DisplayOrder = 2147483647
-        aviso.Parent = playerGui
-
-        local l = Instance.new("TextLabel")
-        l.Size = UDim2.fromScale(1, 1)
-        l.BackgroundColor3 = Color3.fromRGB(6, 16, 22)
-        l.BackgroundTransparency = 0.1
-        l.BorderSizePixel = 0
-        l.Font = Enum.Font.GothamBold
-        l.TextSize = 18
-        l.TextColor3 = Color3.fromRGB(200, 246, 255)
-        l.Text = "DESTROYA HUB\nEntrando a RIVALS..."
-        l.Parent = aviso
-    end)
-
-    if Screen and Screen.Parent then pcall(function() Screen:Destroy() end) end
-
-    local ts = game:GetService("TeleportService")
-    local okTp = pcall(function() ts:Teleport(RIVALS_PLACE, player) end)
-    if not okTp then
-        task.delay(1, function()
-            pcall(function() player:Kick("Abre RIVALS y vuelve a ejecutar") end)
-        end)
-    end
-    return
-end
+end))
 
 local lastToast
-
 local function notify(text)
-    if not alive() then return end
-    if lastToast and lastToast.Parent then
-        pcall(function() lastToast:Destroy() end)
-    end
-
+    if lastToast and lastToast.Parent then lastToast:Destroy() end
     local toast = Instance.new("Frame")
     lastToast = toast
     toast.AnchorPoint = Vector2.new(0.5, 1)
-    toast.Size = UDim2.fromOffset(270, 30)
-    toast.Position = UDim2.new(0.5, 0, 1, -40)
+    toast.Size = UDim2.fromOffset(260, 30)
+    toast.Position = UDim2.new(0.5, 0, 1, 14)
     toast.BackgroundColor3 = Color3.fromRGB(8, 22, 30)
     toast.BackgroundTransparency = 0.08
     toast.BorderSizePixel = 0
     toast.ZIndex = 30
     toast.Parent = Screen
     corner(toast, 9)
-
     local bar = Instance.new("Frame")
     bar.Position = UDim2.fromOffset(0, 7)
     bar.Size = UDim2.fromOffset(3, 16)
@@ -517,34 +338,57 @@ local function notify(text)
     bar.BorderSizePixel = 0
     bar.ZIndex = 31
     bar.Parent = toast
-
-    local l = plain(toast, tostring(text), 12, F.head, C.White,
-        UDim2.fromOffset(12, 0), UDim2.new(1, -18, 1, 0))
+    local l = plain(toast, text, 12, F.head, C.White, UDim2.fromOffset(12, 0), UDim2.new(1, -18, 1, 0))
     l.ZIndex = 31
-    l.TextTruncate = Enum.TextTruncate.AtEnd
-
-    tween(toast, { Position = UDim2.new(0.5, 0, 1, -70) }, 0.35, Enum.EasingStyle.Back)
-
+    tween(toast, { Position = UDim2.new(0.5, 0, 1, -16) }, 0.35, Enum.EasingStyle.Back)
     task.delay(2.2, function()
         if toast.Parent then
             tween(toast, { Position = UDim2.new(0.5, 0, 1, 44) }, 0.25)
-            task.delay(0.28, function()
-                if toast.Parent then toast:Destroy() end
-            end)
+            task.delay(0.28, function() toast:Destroy() end)
         end
     end)
 end
 
+--═══ FIN DEL BLOQUE B1 ═══
+
+--##################################################
+--#  B1b  •  CANDADO: SOLO RIVALS
+--##################################################
+local RIVALS_ID    = 6035872082
+local RIVALS_PLACE = 17625359962
+local AVISO_PATADA = "No estás dentro de RIVALS"
+
+local function dentroDeRivals()
+    return game.GameId == RIVALS_ID or game.PlaceId == RIVALS_PLACE
+end
+
+if not dentroDeRivals() then
+    print("[DestroyaHub] fuera de RIVALS, pateando")
+    pcall(function()
+        if Screen.Parent then Screen:Destroy() end
+    end)
+    pcall(function() player:Kick(AVISO_PATADA) end)
+    task.delay(1.5, function()
+        pcall(function()
+            game:GetService("TeleportService"):Teleport(1, player)
+        end)
+    end)
+    return
+end
+
+--═══ FIN DEL BLOQUE B1b ═══
+
+--##################################################
+--#  B1c  •  UTILIDADES DE MUNDO
+--##################################################
 local function getCamera()
     return Workspace.CurrentCamera
 end
 
 local function getParts()
     local char = player.Character
-    if not char or not char.Parent then return nil end
-    local root = char:FindFirstChild("HumanoidRootPart")
-    if not root then return nil end
-    return root, char:FindFirstChildOfClass("Humanoid"), char
+    if not char then return nil end
+    return char:FindFirstChild("HumanoidRootPart"), char:FindFirstChildOfClass("Humanoid"), char
 end
 
 local TIPO_FILTRO = Enum.RaycastFilterType.Exclude
@@ -553,168 +397,67 @@ do
     if not ok then TIPO_FILTRO = Enum.RaycastFilterType.Blacklist end
 end
 
-local function applyTextureSafe(label, assetId, opciones)
-    if not label or not assetId then return end
-    opciones = opciones or {}
-
-    local id = tostring(assetId):gsub("rbxassetid://", ""):gsub("[^%d]", "")
-    if id == "" then return end
-
-    local urls = {
-        "rbxassetid://" .. id,
-        "https://assetdelivery.roblox.com/v1/asset/?id=" .. id,
-    }
-
-    local indice, intentosImg = 1, 0
-    local vivo, cargada = true, label.IsLoaded
-
-    local function pintar()
-        if not vivo or not label.Parent then return false end
-        local url = urls[indice]
-        indice = (indice % #urls) + 1
-        local ok = pcall(function() label.Image = url end)
-        if not ok then return false end
-        pcall(function() ContentProvider:PreloadAsync({ label }) end)
-        return true
-    end
-
-    local connImg = label:GetPropertyChangedSignal("Image"):Connect(safe(function()
-        if not vivo or label.Image ~= "" then return end
-        intentosImg = 0
-        task.delay(0.5, function()
-            if vivo and label.Parent and not cargada then pintar() end
-        end)
-    end, "textura", 2))
-
-    local connLoad = label:GetPropertyChangedSignal("IsLoaded"):Connect(function()
-        if label.IsLoaded then cargada = true end
-    end)
-
-    label.Destroying:Connect(function()
-        vivo = false
-        pcall(function() connImg:Disconnect() end)
-        pcall(function() connLoad:Disconnect() end)
-    end)
-
-    task.spawn(function()
-        while vivo and label.Parent and not cargada
-            and intentosImg < (opciones.max or 12) do
-            intentosImg += 1
-            pintar()
-            if label.IsLoaded then
-                cargada = true
-                break
-            end
-            task.wait(0.5)
-        end
-    end)
+local function alive()
+    return Screen ~= nil and Screen.Parent ~= nil and not UI.dead
 end
 
-local function ponerImagenFondo(obj, assetId, trans, radio, z)
-    if not obj then return nil end
-    local img = Instance.new("ImageLabel")
-    img.Size = UDim2.fromScale(1, 1)
-    img.BackgroundTransparency = 1
-    img.BorderSizePixel = 0
-    img.Image = ""
-    img.ImageTransparency = trans or 0.3
-    img.ScaleType = Enum.ScaleType.Crop
-    img.ZIndex = z or 1
-    img.Parent = obj
-    if radio then corner(img, radio) end
-    applyTextureSafe(img, assetId, { max = 8 })
-    return img
-end
-
-local function ajustarEscala()
-    local cam = getCamera()
-    local vs = cam and cam.ViewportSize or Vector2.new(BASE_W, BASE_H)
-    if vs.X <= 0 or vs.Y <= 0 then return end
-    local fit = math.min(1, (vs.X - 24) / BASE_W, (vs.Y - 24) / BASE_H)
-    UI.fit = math.clamp(fit, 0.35, 1)
-end
-
-local function aplicarEscala()
-    if UI.closing or not MenuScale or not MenuScale.Parent then return end
-    local objetivo = UI.size * UI.fit
-    if math.abs(MenuScale.Scale - objetivo) > 0.02 then
-        MenuScale.Scale = objetivo
-    end
-end
-
---═══ FIN DEL BLOQUE B2 ═══
-
+--═══ FIN DEL BLOQUE B1c ═══
 --##################################################
---#  B2b  •  VENTANA, FONDO Y CABECERA
+--#  B2  •  VENTANA, CABECERA Y TÍTULO (Free)
 --##################################################
+local BASE_W, BASE_H, HEADER_H = 480, 324, 46
+local HOME = UDim2.fromScale(0.5, 0.5)
+local MENU_T = CONFIG.MENU_T
+local RED = Color3.fromRGB(255, 30, 55)
+local WHITE = Color3.fromRGB(245, 245, 250)
+local GLOW = Color3.fromRGB(140, 232, 255)
+
 local Main = Instance.new("Frame")
 Main.Name = "Main"
 Main.AnchorPoint = Vector2.new(0.5, 0.5)
 Main.Size = UDim2.fromOffset(BASE_W, BASE_H)
 Main.Position = HOME
-Main.BackgroundColor3 = Color3.fromRGB(6, 16, 22)
-Main.BackgroundTransparency = 1
+Main.BackgroundTransparency = MENU_T
 Main.BorderSizePixel = 0
-Main.ClipsDescendants = true
-Main.Visible = true
 Main.Parent = Screen
+bind(Main, "BackgroundColor3", "Dark")
 corner(Main, 12)
 stroke(Main, "Acc", 1.6, 0.1)
 
-local Backdrop = Instance.new("ImageLabel")
-Backdrop.Name = "Backdrop"
-Backdrop.Size = UDim2.fromScale(1, 1)
-Backdrop.BackgroundColor3 = Color3.fromRGB(6, 16, 22)
-Backdrop.BackgroundTransparency = 0
-Backdrop.BorderSizePixel = 0
-Backdrop.Image = ""
-Backdrop.ImageTransparency = 0.1
-Backdrop.ScaleType = Enum.ScaleType.Crop
-Backdrop.ZIndex = 0
-Backdrop.Parent = Main
-corner(Backdrop, 12)
-applyTextureSafe(Backdrop, CONFIG.IMAGEN_FONDO, { max = 14 })
-
-local BackdropTint = Instance.new("Frame")
-BackdropTint.Size = UDim2.fromScale(1, 1)
-BackdropTint.BackgroundColor3 = Color3.fromRGB(4, 12, 18)
-BackdropTint.BackgroundTransparency = 0.42
-BackdropTint.BorderSizePixel = 0
-BackdropTint.ZIndex = 2
-BackdropTint.Parent = Main
-corner(BackdropTint, 12)
-
-ajustarEscala()
-
-local introTween
-MenuScale = Instance.new("UIScale")
+local MenuScale = Instance.new("UIScale")
 MenuScale.Scale = 0.8
 MenuScale.Parent = Main
-introTween = tween(MenuScale, { Scale = UI.size * UI.fit }, 0.4, Enum.EasingStyle.Back)
+tween(MenuScale, { Scale = 1 }, 0.4, Enum.EasingStyle.Back)
 
 local Header = Instance.new("Frame")
 Header.Name = "Header"
 Header.Size = UDim2.new(1, 0, 0, HEADER_H)
 Header.BackgroundColor3 = Color3.new(1, 1, 1)
-Header.BackgroundTransparency = 0.35
 Header.BorderSizePixel = 0
-Header.ZIndex = 3
 Header.Parent = Main
 corner(Header, 12)
 
 local hGrad = Instance.new("UIGradient")
 hGrad.Parent = Header
-hGrad.Color = ColorSequence.new(C.Acc:Lerp(C.Dark, 0.72), C.Dark)
-hGrad.Transparency = NumberSequence.new(0.25, 0.75)
+onTheme(function()
+    hGrad.Color = ColorSequence.new(C.Acc:Lerp(C.Dark, 0.72), C.Dark)
+end)
+
+local hFill = Instance.new("Frame")
+hFill.Position = UDim2.new(0, 0, 1, -12)
+hFill.Size = UDim2.new(1, 0, 0, 12)
+hFill.BackgroundColor3 = Color3.new(1, 1, 1)
+hFill.BorderSizePixel = 0
+hFill.Parent = Header
+hGrad:Clone().Parent = hFill
 
 local blood = Instance.new("Frame")
 blood.Position = UDim2.new(0, 0, 1, -2)
 blood.Size = UDim2.new(1, 0, 0, 2)
 blood.BorderSizePixel = 0
-blood.ZIndex = 4
+blood.ZIndex = 2
 blood.Parent = Header
 bind(blood, "BackgroundColor3", "Acc2")
-
 local bg = Instance.new("UIGradient")
 bg.Transparency = NumberSequence.new({
     NumberSequenceKeypoint.new(0, 0.1),
@@ -723,31 +466,33 @@ bg.Transparency = NumberSequence.new({
 })
 bg.Parent = blood
 
+--==================================================
+-- TÍTULO: NEGRO PULIDO CON BRILLO
+--==================================================
+
 local TITLE_X, TITLE_Y = 40, 4
-local titleW = 150
-pcall(function()
-    titleW = TextService:GetTextSize(
-        "DESTROYA HUB", 26, F.title, Vector2.new(500, 40)
-    ).X
-end)
+local titleW = TextService:GetTextSize("DESTROYA HUB", 26, F.title, Vector2.new(500, 40)).X
 
 local TitleShadow = plain(Header, "DESTROYA HUB", 26, F.title, Color3.new(0, 0, 0),
     UDim2.fromOffset(TITLE_X + 2, TITLE_Y + 2), UDim2.fromOffset(titleW + 24, 30))
 TitleShadow.TextTransparency = 0.5
-TitleShadow.ZIndex = 4
+TitleShadow.ZIndex = 2
 
 local Title = plain(Header, "DESTROYA HUB", 26, F.title, Color3.new(1, 1, 1),
     UDim2.fromOffset(TITLE_X, TITLE_Y), UDim2.fromOffset(titleW + 24, 30))
-Title.ZIndex = 5
+Title.ZIndex = 3
+
+local CARBON = Color3.fromRGB(20, 20, 24)
+local CARBON_D = Color3.fromRGB(9, 9, 11)
 
 local TitleGrad = Instance.new("UIGradient")
 TitleGrad.Color = ColorSequence.new({
-    ColorSequenceKeypoint.new(0, C.CarbonD),
-    ColorSequenceKeypoint.new(0.34, C.Carbon),
+    ColorSequenceKeypoint.new(0, CARBON_D),
+    ColorSequenceKeypoint.new(0.34, CARBON),
     ColorSequenceKeypoint.new(0.47, Color3.fromRGB(255, 255, 255)),
-    ColorSequenceKeypoint.new(0.53, Color3.fromRGB(255, 236, 170)),
-    ColorSequenceKeypoint.new(0.66, C.Carbon),
-    ColorSequenceKeypoint.new(1, C.CarbonD),
+    ColorSequenceKeypoint.new(0.53, Color3.fromRGB(255, 255, 255)),
+    ColorSequenceKeypoint.new(0.66, CARBON),
+    ColorSequenceKeypoint.new(1, CARBON_D),
 })
 TitleGrad.Offset = Vector2.new(-0.35, 0)
 TitleGrad.Parent = Title
@@ -766,18 +511,35 @@ underline.Position = UDim2.fromOffset(TITLE_X + ul / 2, 36)
 underline.Size = UDim2.fromOffset(ul, 2)
 underline.Rotation = -1
 underline.BorderSizePixel = 0
-underline.ZIndex = 5
+underline.ZIndex = 3
 underline.Parent = Header
 bind(underline, "BackgroundColor3", "Acc2")
 
-local titleShine
-pcall(function()
-    titleShine = TweenService:Create(
-        TitleGrad,
-        TweenInfo.new(1.6, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true),
-        { Offset = Vector2.new(1.35, 0) }
-    )
-    titleShine:Play()
+local shineTween = TweenService:Create(TitleGrad,
+    TweenInfo.new(1.6, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true),
+    { Offset = Vector2.new(1.35, 0) })
+shineTween:Play()
+
+local function playFx()
+    local base = UDim2.fromOffset(TITLE_X, TITLE_Y)
+    local baseSh = UDim2.fromOffset(TITLE_X + 2, TITLE_Y + 2)
+    for i = 1, 6 do
+        if not UI.open then break end
+        local dx = (i % 2 == 0 and 1 or -1) * math.random(1, 2)
+        local dy = math.random(-1, 1)
+        Title.Position = UDim2.fromOffset(TITLE_X + dx, TITLE_Y + dy)
+        TitleShadow.Position = UDim2.fromOffset(TITLE_X + 2 - dx, TITLE_Y + 2 - dy)
+        task.wait(0.04)
+    end
+    Title.Position, TitleShadow.Position = base, baseSh
+end
+
+task.spawn(function()
+    task.wait(2)
+    while Screen.Parent do
+        if UI.open and UI.anim then pcall(playFx) end
+        task.wait(12)
+    end
 end)
 
 local function iconButton(kind, pos, bgColor)
@@ -788,11 +550,10 @@ local function iconButton(kind, pos, bgColor)
     b.BackgroundTransparency = 0.05
     b.Text = ""
     b.AutoButtonColor = false
-    b.ZIndex = 7
+    b.ZIndex = 5
     b.Parent = Header
     corner(b, 8)
     squish(b, 0.88)
-
     local function glyph(w, rot)
         local f = Instance.new("Frame")
         f.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -801,11 +562,10 @@ local function iconButton(kind, pos, bgColor)
         f.Rotation = rot
         f.BackgroundColor3 = Color3.fromRGB(235, 252, 255)
         f.BorderSizePixel = 0
-        f.ZIndex = 8
+        f.ZIndex = 6
         f.Parent = b
         corner(f, 1)
     end
-
     if kind == "x" then
         glyph(13, 45)
         glyph(13, -45)
@@ -822,31 +582,29 @@ local DragZone = Instance.new("Frame")
 DragZone.Position = UDim2.fromOffset(42, 0)
 DragZone.Size = UDim2.new(1, -84, 1, 0)
 DragZone.BackgroundTransparency = 1
-DragZone.ZIndex = 6
+DragZone.ZIndex = 4
 DragZone.Parent = Header
+DragZone.InputBegan:Connect(function(input)
+    if isPointer(input) then
+        local startPos, startMouse = Main.Position, input.Position
+        beginDrag(input, function(i)
+            local d = i.Position - startMouse
+            Main.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + d.X,
+                startPos.Y.Scale, startPos.Y.Offset + d.Y)
+        end)
+    end
+end)
 
-DragZone.InputBegan:Connect(safe(function(input)
-    if not isPointer(input) then return end
-    local startPos, startMouse = Main.Position, input.Position
-    beginDrag(input, function(i)
-        local d = i.Position - startMouse
-        Main.Position = UDim2.new(
-            startPos.X.Scale, startPos.X.Offset + d.X,
-            startPos.Y.Scale, startPos.Y.Offset + d.Y
-        )
-    end)
-end, "dragMain", 2))
+--═══ FIN DEL BLOQUE B2 ═══
 
---═══ FIN DEL BLOQUE B2b ═══
 --##################################################
---#  B3  •  PESTAÑAS Y CONTENIDO
+--#  B2b  •  PESTAÑAS, CUERPO Y PIE (Free)
 --##################################################
 local TabBar = Instance.new("Frame")
 TabBar.Position = UDim2.fromOffset(8, HEADER_H + 6)
 TabBar.Size = UDim2.new(1, -16, 0, 26)
 TabBar.BackgroundTransparency = 0.5
 TabBar.BorderSizePixel = 0
-TabBar.ZIndex = 3
 TabBar.Parent = Main
 bind(TabBar, "BackgroundColor3", "Tab")
 corner(TabBar, 9)
@@ -858,7 +616,6 @@ TabScroll.BorderSizePixel = 0
 TabScroll.ScrollBarThickness = 0
 TabScroll.ScrollingDirection = Enum.ScrollingDirection.X
 TabScroll.CanvasSize = UDim2.new()
-TabScroll.ZIndex = 3
 TabScroll.Parent = TabBar
 
 local TabIndicator = Instance.new("Frame")
@@ -875,33 +632,25 @@ Content.Position = UDim2.fromOffset(8, HEADER_H + 38)
 Content.Size = UDim2.new(1, -16, 1, -(HEADER_H + 38 + 24))
 Content.BackgroundTransparency = 0.55
 Content.BorderSizePixel = 0
-Content.ZIndex = 3
 Content.Parent = Main
 bind(Content, "BackgroundColor3", "Panel")
 corner(Content, 10)
 
-local Status = plain(Main, "Listo. Usa el botón de la izquierda para ocultar.",
-    9, F.body, C.Gray,
-    UDim2.new(0, 12, 1, -21), UDim2.new(1, -90, 0, 12))
-Status.ZIndex = 3
-Status.TextTruncate = Enum.TextTruncate.AtEnd
+local Status = plain(Main, "Listo. Usa el botón de la izquierda para ocultar.", 9, F.body, C.Gray,
+    UDim2.new(0, 12, 1, -21), UDim2.fromOffset(330, 12))
+UI.setStatus = function(t) Status.Text = t end
 
-UI.setStatus = function(t)
-    if Status and Status.Parent then Status.Text = tostring(t) end
-end
-
-local Author = plain(Main, "by Efrén Hub · v" .. CONFIG.VERSION, 8, F.body, C.Gray,
-    UDim2.new(1, -10, 1, -21), UDim2.fromOffset(110, 12), Enum.TextXAlignment.Right)
+local Author = plain(Main, "by Efrén Hub · v" .. CONFIG.VERSION, 7, F.body, C.Gray,
+    UDim2.new(1, -10, 1, -12), UDim2.fromOffset(80, 8), Enum.TextXAlignment.Right)
 Author.AnchorPoint = Vector2.new(1, 0)
 Author.TextTransparency = 0.45
-Author.ZIndex = 3
 
 local TabButtons, Pages, tabOrder = {}, {}, {}
 local CurrentPage
 
 local function moveIndicator(animated)
     local b = TabButtons[CurrentPage]
-    if not b or not b.Parent then return end
+    if not b then return end
     if animated then
         tween(TabIndicator, { Position = b.Position, Size = b.Size }, 0.32, Enum.EasingStyle.Quint)
     else
@@ -912,48 +661,34 @@ end
 
 local function paintTabs(animated)
     for name, b in pairs(TabButtons) do
-        if b.Parent then
-            local col = (name == CurrentPage) and C.Dark or C.Gray
-            if animated then
-                tween(b, { TextColor3 = col }, 0.22)
-            else
-                b.TextColor3 = col
-            end
-        end
+        local col = (name == CurrentPage) and C.Dark or C.Gray
+        if animated then tween(b, { TextColor3 = col }, 0.22) else b.TextColor3 = col end
     end
     moveIndicator(animated)
 end
+onTheme(function() paintTabs(false) end)
 
 local function layoutTabs()
     local n = #tabOrder
     if n == 0 then return end
-
     local gap = 3
-    local ancho = TabBar.AbsoluteSize.X
-    if ancho <= 0 then ancho = BASE_W - 16 end
-
-    local w = math.max(70, (ancho - 6 - gap * (n - 1)) / n)
+    local w = math.max(84, (BASE_W - 16 - 6 - gap * (n - 1)) / n)
     for i, name in ipairs(tabOrder) do
         local b = TabButtons[name]
-        if b then
-            b.Size = UDim2.fromOffset(w, 22)
-            b.Position = UDim2.fromOffset(3 + (i - 1) * (w + gap), 2)
-        end
+        b.Size = UDim2.fromOffset(w, 22)
+        b.Position = UDim2.fromOffset(3 + (i - 1) * (w + gap), 2)
     end
-
-    TabScroll.CanvasSize = UDim2.fromOffset(math.max(ancho, 6 + n * (w + gap)), 0)
+    TabScroll.CanvasSize = UDim2.fromOffset(6 + n * (w + gap), 0)
     moveIndicator(false)
 end
 
 local function showPage(name)
-    if not Pages[name] then return end
     if CurrentPage == name then return end
     CurrentPage = name
     for pageName, page in pairs(Pages) do
         local vis = pageName == name
         page.Visible = vis
         if vis then
-            page.CanvasPosition = Vector2.zero
             page.Position = UDim2.fromOffset(0, 14)
             tween(page, { Position = UDim2.fromOffset(0, 0) }, 0.3, Enum.EasingStyle.Quint)
         end
@@ -965,16 +700,14 @@ local function addTab(name)
     local b = Instance.new("TextButton")
     b.Name = name
     b.Text = string.upper(name)
-    b.TextSize = 12
+    b.TextSize = 13
     b.Font = F.head
     b.BackgroundTransparency = 1
     b.AutoButtonColor = false
     b.BorderSizePixel = 0
-    b.TextTruncate = Enum.TextTruncate.AtEnd
-    b.ZIndex = 4
+    b.ZIndex = 2
     b.Parent = TabScroll
     squish(b, 0.94)
-
     TabButtons[name] = b
     tabOrder[#tabOrder + 1] = name
 
@@ -987,7 +720,6 @@ local function addTab(name)
     page.CanvasSize = UDim2.new()
     page.AutomaticCanvasSize = Enum.AutomaticSize.Y
     page.Visible = false
-    page.ZIndex = 3
     page.Parent = Content
     bind(page, "ScrollBarImageColor3", "Acc")
 
@@ -1004,22 +736,25 @@ local function addTab(name)
     layout.Parent = page
 
     Pages[name] = page
-    b.Activated:Connect(safe(function() showPage(name) end, "tab", 3))
+    b.Activated:Connect(function() showPage(name) end)
     layoutTabs()
     paintTabs(false)
     return page
 end
 
 UI.setScrollLock = function(lock)
-    for _, p in pairs(Pages) do
-        if p.Parent then p.ScrollingEnabled = not lock end
-    end
+    for _, p in pairs(Pages) do p.ScrollingEnabled = not lock end
 end
 
---═══ FIN DEL BLOQUE B3 ═══
+local function setMenuTransparency(v)
+    Main.BackgroundTransparency = v
+    Content.BackgroundTransparency = math.min(0.95, v + 0.15)
+    TabBar.BackgroundTransparency = math.min(0.95, v + 0.05)
+end
 
+--═══ FIN DEL BLOQUE B2b ═══
 --##################################################
---#  B3b  •  SECCIONES, COLUMNAS Y REJILLAS
+--#  B3  •  SECCIONES, CUADRÍCULA Y BOTONES (Free)
 --##################################################
 local function createSection(page, text)
     local h = Instance.new("Frame")
@@ -1038,19 +773,13 @@ local function createSection(page, text)
 
     local up = string.upper(text)
     mkLabel(h, up, 9, F.section, "Acc2", UDim2.fromOffset(12, 9), UDim2.fromOffset(320, 14))
-
-    local w = 120
-    pcall(function()
-        w = TextService:GetTextSize(up, 9, F.section, Vector2.new(600, 20)).X
-    end)
-
+    local w = TextService:GetTextSize(up, 9, F.section, Vector2.new(600, 20)).X
     local line = Instance.new("Frame")
     line.Position = UDim2.fromOffset(12 + w + 10, 16)
     line.Size = UDim2.new(1, -(12 + w + 10) - 8, 0, 1)
     line.BorderSizePixel = 0
     line.Parent = h
     bind(line, "BackgroundColor3", "Acc")
-
     local lg = Instance.new("UIGradient")
     lg.Transparency = NumberSequence.new(0.2, 1)
     lg.Parent = line
@@ -1088,6 +817,34 @@ local function createGrid(page)
     return grid
 end
 
+local function drawChevron(parent, color, k)
+    k = k or 1
+    local box = Instance.new("Frame")
+    box.AnchorPoint = Vector2.new(0.5, 0.5)
+    box.Size = UDim2.fromOffset(14 * k, 12 * k)
+    box.BackgroundTransparency = 1
+    box.Parent = parent
+    local parts = {}
+    for i, s in ipairs({ { 4, 6, 45 }, { 10, 6, -45 } }) do
+        local p = Instance.new("Frame")
+        p.AnchorPoint = Vector2.new(0.5, 0.5)
+        p.Size = UDim2.fromOffset(9 * k, 2 * k)
+        p.Position = UDim2.fromOffset(s[1] * k, s[2] * k)
+        p.Rotation = s[3]
+        p.BorderSizePixel = 0
+        p.Parent = box
+        corner(p, 1)
+        if typeof(color) == "string" then bind(p, "BackgroundColor3", color) else p.BackgroundColor3 = color end
+        parts[i] = p
+    end
+    return box, parts
+end
+
+local miniSets = {
+    plus = setmetatable({}, { __mode = "k" }),
+    minus = setmetatable({}, { __mode = "k" }),
+}
+
 local function createMiniButton(parent, kind, size)
     size = size or 26
     local b = Instance.new("TextButton")
@@ -1096,11 +853,9 @@ local function createMiniButton(parent, kind, size)
     b.BackgroundTransparency = 0.35
     b.Text = ""
     b.AutoButtonColor = false
-    b.ZIndex = 4
     b.Parent = parent
     corner(b, math.floor(size * 0.3))
     squish(b, 0.86)
-
     local len = math.floor(size * 0.5)
     local h = Instance.new("Frame")
     h.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -1108,25 +863,26 @@ local function createMiniButton(parent, kind, size)
     h.Size = UDim2.fromOffset(len, 2)
     h.BackgroundColor3 = Color3.new(1, 1, 1)
     h.BorderSizePixel = 0
-    h.ZIndex = 5
     h.Parent = b
     corner(h, 1)
-
     if kind == "plus" then
         local v = h:Clone()
         v.Size = UDim2.fromOffset(2, len)
         v.Parent = b
     end
+    miniSets[kind][b] = true
     return b
 end
 
---═══ FIN DEL BLOQUE B3b ═══
+local function recolorMini(kind)
+    local col = (kind == "plus") and C.Plus or C.Minus
+    for b in pairs(miniSets[kind]) do
+        if b.Parent then tween(b, { BackgroundColor3 = col }, 0.2) end
+    end
+end
 
---##################################################
---#  B3c  •  BOTONES Y DESLIZADORES
---##################################################
 local function createButton(parent, name, desc, callback)
-    local cb = callback and safe(callback, name or "boton", 3)
+    local cb = callback and safe(callback, name)
 
     local row = Instance.new("TextButton")
     row.Size = UDim2.new(1, -4, 0, CONFIG.CELL_H)
@@ -1134,13 +890,10 @@ local function createButton(parent, name, desc, callback)
     row.Text = ""
     row.AutoButtonColor = false
     row.LayoutOrder = nextOrder()
-    row.ZIndex = 3
     row.Parent = parent
     bind(row, "BackgroundColor3", "Row")
     corner(row, 9)
     squish(row, 0.95)
-
-    ponerImagenFondo(row, CONFIG.IMAGEN_BOTON, 0.35, 9, 2)
 
     local glass = Instance.new("UIStroke")
     glass.Color = Color3.fromRGB(220, 250, 255)
@@ -1159,37 +912,29 @@ local function createButton(parent, name, desc, callback)
     accent.Position = UDim2.fromScale(0, 0.5)
     accent.Size = UDim2.fromOffset(3, 0)
     accent.BorderSizePixel = 0
-    accent.ZIndex = 4
     accent.Parent = row
     corner(accent, 2)
 
-    local nameL = plain(row, string.upper(name or "?"), 11, F.head, C.White,
+    local nameL = plain(row, string.upper(name), 11, F.head, C.White,
         UDim2.fromOffset(10, 2), UDim2.new(1, -52, 0, 15))
     nameL.TextTruncate = Enum.TextTruncate.AtEnd
-    nameL.ZIndex = 4
-
-    local descL = plain(row, desc or "", 7, F.body, C.Gray,
+    local descL = plain(row, desc, 7, F.body, C.Gray,
         UDim2.fromOffset(10, 17), UDim2.new(1, -52, 0, 11))
     descL.TextTruncate = Enum.TextTruncate.AtEnd
-    descL.ZIndex = 4
 
     local pill = Instance.new("Frame")
     pill.Position = UDim2.new(1, -38, 0.5, -8)
     pill.Size = UDim2.fromOffset(30, 16)
     pill.BackgroundTransparency = 0.35
     pill.BorderSizePixel = 0
-    pill.ZIndex = 4
     pill.Parent = row
     corner(pill, 8)
-    bind(pill, "BackgroundColor3", "Off")
 
     local knob = Instance.new("Frame")
     knob.Size = UDim2.fromOffset(12, 12)
-    knob.Position = UDim2.fromOffset(2, 2)
     knob.BackgroundColor3 = Color3.new(1, 1, 1)
     knob.BackgroundTransparency = 0.15
     knob.BorderSizePixel = 0
-    knob.ZIndex = 5
     knob.Parent = pill
     corner(knob, 6)
 
@@ -1198,99 +943,56 @@ local function createButton(parent, name, desc, callback)
     flash.BackgroundColor3 = Color3.new(1, 1, 1)
     flash.BackgroundTransparency = 1
     flash.BorderSizePixel = 0
-    flash.ZIndex = 6
+    flash.ZIndex = 5
     flash.Parent = row
     corner(flash, 9)
 
-    local enabled, muerto = false, false
-
+    local enabled = false
     local function paint(animated)
-        if muerto or not row.Parent then return end
         local on = enabled
         local set = {
-            {
-                row,
-                {
-                    BackgroundColor3 = on and C.RowOn or C.Row,
-                    BackgroundTransparency = on and CONFIG.BTN_T_ON or CONFIG.BTN_T,
-                },
-                0.25, Enum.EasingStyle.Quint,
-            },
-            {
-                accent,
-                { Size = UDim2.fromOffset(3, on and 18 or 0), BackgroundColor3 = C.Acc2 },
-                0.3, Enum.EasingStyle.Back,
-            },
-            {
-                pill,
-                { BackgroundColor3 = on and C.Acc or C.Off },
-                0.22, Enum.EasingStyle.Quint,
-            },
-            {
-                knob,
-                {
-                    Position = on
-                        and UDim2.new(1, -14, 0.5, -6)
-                        or UDim2.new(0, 2, 0.5, -6),
-                },
-                0.28, Enum.EasingStyle.Back,
-            },
-            {
-                nameL,
-                { TextColor3 = on and C.White or Color3.fromRGB(206, 240, 250) },
-                0.2, Enum.EasingStyle.Quad,
-            },
+            { row, { BackgroundColor3 = on and C.RowOn or C.Row, BackgroundTransparency = on and CONFIG.BTN_T_ON or CONFIG.BTN_T }, 0.25, Enum.EasingStyle.Quint },
+            { accent, { Size = UDim2.fromOffset(3, on and 18 or 0), BackgroundColor3 = C.Acc2 }, 0.3, Enum.EasingStyle.Back },
+            { pill, { BackgroundColor3 = on and C.Acc or C.Off }, 0.22, Enum.EasingStyle.Quint },
+            { knob, { Position = on and UDim2.new(1, -14, 0.5, -6) or UDim2.new(0, 2, 0.5, -6) }, 0.28, Enum.EasingStyle.Back },
+            { nameL, { TextColor3 = on and C.White or Color3.fromRGB(206, 240, 250) }, 0.2, Enum.EasingStyle.Quad },
         }
         for _, s in ipairs(set) do
-            if s[1].Parent then
-                if animated then
-                    tween(s[1], s[2], s[3], s[4])
-                else
-                    for k, v in pairs(s[2]) do s[1][k] = v end
-                end
+            if animated then
+                tween(s[1], s[2], s[3], s[4])
+            else
+                for k, v in pairs(s[2]) do s[1][k] = v end
             end
         end
     end
-    paint(false)
+    onTheme(function() paint(false) end)
 
     local api = {}
-
     function api.Set(v, silent)
-        if muerto then return end
         if type(v) ~= "boolean" then v = not enabled end
         if v == enabled then return end
         enabled = v
         paint(true)
-        if v and flash.Parent then
+        if v then
             flash.BackgroundTransparency = 0.8
             tween(flash, { BackgroundTransparency = 1 }, 0.4)
         end
         if cb and not silent then cb(enabled) end
     end
-
-    function api.Get()
-        return enabled
-    end
-
-    function api.Destroy()
-        muerto = true
-        if row.Parent then row:Destroy() end
-    end
-
+    function api.Get() return enabled end
     api.Row = row
 
-    row.Activated:Connect(safe(function() api.Set(not enabled) end, "boton", 3))
-    return api, row
+    row.Activated:Connect(function() api.Set(not enabled) end)
+    return api
 end
 
-local function createSlider(page, name, min, max, default, fmt, callback)
-    local cb = callback and safe(callback, name or "slider", 3)
+--═══ FIN DEL BLOQUE B3 ═══
 
-    min = tonumber(min) or 0
-    max = tonumber(max) or 100
-    if max <= min then max = min + 1 end
-    default = math.clamp(tonumber(default) or min, min, max)
-    fmt = fmt or function(v) return tostring(math.floor(v + 0.5)) end
+--##################################################
+--#  B3b  •  DESLIZADORES, DESPLEGABLES Y MUESTRAS (Free)
+--##################################################
+local function createSlider(page, name, min, max, default, fmt, callback)
+    local cb = callback and safe(callback, name)
 
     local row = Instance.new("Frame")
     row.Size = UDim2.new(1, -4, 0, 46)
@@ -1307,19 +1009,14 @@ local function createSlider(page, name, min, max, default, fmt, callback)
     glass.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
     glass.Parent = row
 
-    mkLabel(row, string.upper(name or ""), 12, F.head, "White",
-        UDim2.fromOffset(12, 5), UDim2.new(0.62, 0, 0, 16)).TextTruncate =
-        Enum.TextTruncate.AtEnd
-
-    local valueL = mkLabel(row, "", 12, F.head, "Acc2",
-        UDim2.new(0.62, 0, 0, 5), UDim2.new(0.38, -12, 0, 16),
-        Enum.TextXAlignment.Right)
+    mkLabel(row, string.upper(name), 12, F.head, "White", UDim2.fromOffset(12, 5), UDim2.new(0.62, 0, 0, 16))
+    local valueL = mkLabel(row, "", 12, F.head, "Acc2", UDim2.new(0.62, 0, 0, 5),
+        UDim2.new(0.38, -12, 0, 16), Enum.TextXAlignment.Right)
 
     local hit = Instance.new("Frame")
     hit.Size = UDim2.new(1, -24, 0, 24)
     hit.Position = UDim2.fromOffset(12, 21)
     hit.BackgroundTransparency = 1
-    hit.Active = true
     hit.Parent = row
 
     local barF = Instance.new("Frame")
@@ -1347,126 +1044,306 @@ local function createSlider(page, name, min, max, default, fmt, callback)
     bind(knob, "BackgroundColor3", "White")
     corner(knob, 8)
 
-    local function setRatio(r, silencioso)
-        r = math.clamp(tonumber(r) or 0, 0, 1)
-        if not fill.Parent or not barF.Parent then return end
+    local function setRatio(r)
+        r = math.clamp(r, 0, 1)
         fill.Size = UDim2.fromScale(r, 1)
         knob.Position = UDim2.fromScale(r, 0.5)
         local value = min + (max - min) * r
         valueL.Text = fmt(value)
-        if cb and not silencioso then cb(value) end
+        if cb then cb(value) end
     end
 
     local function fromInput(input)
-        local ancho = hit.AbsoluteSize.X
-        if ancho <= 0 then return end
-        setRatio((input.Position.X - hit.AbsolutePosition.X) / ancho)
+        local w = barF.AbsoluteSize.X
+        if w > 0 then setRatio((input.Position.X - barF.AbsolutePosition.X) / w) end
     end
 
-    hit.InputBegan:Connect(safe(function(input)
-        if not isPointer(input) then return end
-        fromInput(input)
-        tween(knob, { Size = UDim2.fromOffset(20, 20) }, 0.12, Enum.EasingStyle.Back)
-        beginDrag(input, fromInput, true, function()
-            tween(knob, { Size = UDim2.fromOffset(15, 15) }, 0.16)
-        end)
-    end, "slider", 3))
+    hit.InputBegan:Connect(function(input)
+        if isPointer(input) then
+            fromInput(input)
+            tween(knob, { Size = UDim2.fromOffset(20, 20) }, 0.12, Enum.EasingStyle.Back)
+            beginDrag(input, fromInput, true, function()
+                tween(knob, { Size = UDim2.fromOffset(15, 15) }, 0.16)
+            end)
+        end
+    end)
 
-    setRatio((default - min) / (max - min), true)
+    setRatio((default - min) / (max - min))
     return row
 end
 
---═══ FIN DEL BLOQUE B3c ═══
---##################################################
---#  B4  •  PÁGINAS Y SECCIONES
---##################################################
-local FunctionPage = addTab("Funciones")
-local ListPage     = addTab("Lista")
-local SelPage      = addTab("Seleccionados")
-local DecoPage     = addTab("Decoración")
-local SettingsPage = addTab("Configuración")
-layoutTabs()
+local function createCollapsible(page, title, height, onFirstOpen)
+    local HEAD = 38
+    local contentH = height or 0
+    local open, built = false, false
 
-local G = {}
+    local holder = Instance.new("Frame")
+    holder.Size = UDim2.new(1, -4, 0, HEAD)
+    holder.BackgroundTransparency = 0.5
+    holder.ClipsDescendants = true
+    holder.LayoutOrder = nextOrder()
+    holder.Parent = page
+    bind(holder, "BackgroundColor3", "Row")
+    corner(holder, 10)
 
-createSection(FunctionPage, "Jugadores")
-G.jugadores = createGrid(FunctionPage)
+    local head = Instance.new("TextButton")
+    head.Size = UDim2.new(1, 0, 0, HEAD)
+    head.BackgroundTransparency = 1
+    head.Text = ""
+    head.AutoButtonColor = false
+    head.Parent = holder
+    squish(head, 0.98)
 
-createSection(FunctionPage, "Cámara y Noclip")
-G.camara = createGrid(FunctionPage)
+    local dia = Instance.new("Frame")
+    dia.AnchorPoint = Vector2.new(0.5, 0.5)
+    dia.Position = UDim2.fromOffset(18, HEAD / 2)
+    dia.Size = UDim2.fromOffset(9, 9)
+    dia.Rotation = 45
+    dia.BorderSizePixel = 0
+    dia.Parent = head
+    bind(dia, "BackgroundColor3", "Acc2")
 
-createSection(FunctionPage, "Movimiento")
-G.movimiento = createGrid(FunctionPage)
+    mkLabel(head, string.upper(title), 13, F.head, "White", UDim2.fromOffset(34, 0), UDim2.new(1, -70, 1, 0))
+    local chev = drawChevron(head, "Acc2", 1)
+    chev.Position = UDim2.new(1, -22, 0.5, 0)
 
-createSection(FunctionPage, "Aviso")
-do
-    local aviso = plain(FunctionPage,
-        "I'm bot toma al más cercano dentro de " .. CONFIG.BOT_RANGE
-        .. " studs. Con más de " .. CONFIG.STRUCT_LIMIT
-        .. " estructuras a " .. CONFIG.WALL_RADIUS
-        .. " studs las paredes se apagan solas. Los pisos no cuentan.",
-        10, F.body, C.Gray, nil, UDim2.new(1, -4, 0, 34))
-    aviso.LayoutOrder = nextOrder()
-    aviso.TextWrapped = true
-    aviso.AutomaticSize = Enum.AutomaticSize.Y
+    local body = Instance.new("Frame")
+    body.Position = UDim2.fromOffset(0, HEAD)
+    body.Size = UDim2.new(1, 0, 0, contentH)
+    body.BackgroundTransparency = 1
+    body.Parent = holder
+
+    local api = { body = body, holder = holder }
+    local function target() return open and (HEAD + contentH + 10) or HEAD end
+
+    function api.setHeight(h)
+        contentH = h
+        body.Size = UDim2.new(1, 0, 0, h)
+        if open then tween(holder, { Size = UDim2.new(1, -4, 0, target()) }, 0.22) end
+    end
+
+    head.Activated:Connect(safe(function()
+        open = not open
+        if open and not built then
+            built = true
+            if onFirstOpen then onFirstOpen(body) end
+        end
+        tween(chev, { Rotation = open and 180 or 0 }, 0.3, Enum.EasingStyle.Back)
+        tween(holder, { Size = UDim2.new(1, -4, 0, target()) }, 0.3, Enum.EasingStyle.Quint)
+    end, title))
+
+    return api
 end
 
-createSection(DecoPage, "Avatar")
-G.deco = createGrid(DecoPage)
+local function createSwatches(page, title, colors, defaultIdx, kind, onPick)
+    local row = Instance.new("Frame")
+    row.Size = UDim2.new(1, -4, 0, 58)
+    row.BackgroundTransparency = 0.5
+    row.LayoutOrder = nextOrder()
+    row.Parent = page
+    bind(row, "BackgroundColor3", "Row")
+    corner(row, 10)
 
-createSection(DecoPage, "Animación")
-G.anim = createColumn(DecoPage)
+    mkLabel(row, string.upper(title), 12, F.head, "White", UDim2.fromOffset(12, 6), UDim2.new(1, -60, 0, 16))
 
-createSection(DecoPage, "Todo")
-G.decoTodo = createGrid(DecoPage)
+    local rings = {}
+    local function mark(idx)
+        for i, s in pairs(rings) do
+            tween(s, { Transparency = (i == idx) and 0 or 1 }, 0.18)
+        end
+    end
 
-createSection(DecoPage, "Entorno")
-G.entorno = createGrid(DecoPage)
+    for i, c in ipairs(colors) do
+        local b = Instance.new("TextButton")
+        b.Size = UDim2.fromOffset(24, 24)
+        b.Position = UDim2.fromOffset(12 + (i - 1) * 32, 29)
+        b.BackgroundColor3 = c[2]
+        b.BackgroundTransparency = 0.25
+        b.Text = ""
+        b.AutoButtonColor = false
+        b.Parent = row
+        corner(b, 12)
+        squish(b, 0.85)
+        local s = Instance.new("UIStroke")
+        s.Color = Color3.new(1, 1, 1)
+        s.Thickness = 2
+        s.Transparency = (i == defaultIdx) and 0 or 1
+        s.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+        s.Parent = b
+        rings[i] = s
+        b.Activated:Connect(safe(function()
+            mark(i)
+            onPick(c[2])
+        end, "color"))
+    end
 
-createSection(SettingsPage, "Estilo")
-G.estilo = createColumn(SettingsPage)
+    local prev = createMiniButton(row, kind, 30)
+    prev.AnchorPoint = Vector2.new(1, 0)
+    prev.Position = UDim2.new(1, -12, 0, 6)
+    return row
+end
 
-createSection(SettingsPage, "Vista")
-G.vista = createColumn(SettingsPage)
+--═══ FIN DEL BLOQUE B3b ═══
+--##################################################
+--#  B4  •  RUEDA DE COLOR Y ESTADO (Free)
+--##################################################
+local hh, ss, vv = AGUA.Acc:ToHSV()
+local custom = { h = hh, s = ss, v = vv }
+local customBusy = false
 
-createSection(SettingsPage, "Rendimiento")
-G.rendimiento = createGrid(SettingsPage)
+local function applyCustom()
+    if customBusy then return end
+    customBusy = true
+    task.delay(0.06, function()
+        customBusy = false
+        applyTheme(makeTheme(custom.h, custom.s, custom.v))
+    end)
+end
 
-createSection(SettingsPage, "Reparar")
-G.reparar = createGrid(SettingsPage)
+local function createColorPicker(page)
+    local R, r0, N = 56, 24, 72
+    local mid = (R + r0) / 2
+    local midRatio = mid / (2 * R)
+    local BODY_H = 4 + 2 * R + 10 + 46 + 6 + 46
 
-createSection(SettingsPage, "Discord")
-G.discord = createGrid(SettingsPage)
+    createCollapsible(page, "Color del menú", BODY_H, function(body)
+        local wheel = Instance.new("Frame")
+        wheel.AnchorPoint = Vector2.new(0.5, 0)
+        wheel.Position = UDim2.new(0.5, 0, 0, 4)
+        wheel.Size = UDim2.fromOffset(2 * R, 2 * R)
+        wheel.BackgroundTransparency = 1
+        wheel.Parent = body
+
+        local len = R - r0
+        local thick = math.ceil(2 * math.pi * R / N) + 1
+        for i = 0, N - 1 do
+            local hue = i / N
+            local ang = hue * 2 * math.pi
+            local s = Instance.new("Frame")
+            s.AnchorPoint = Vector2.new(0.5, 0.5)
+            s.Size = UDim2.fromOffset(len, thick)
+            s.Position = UDim2.fromOffset(R + math.cos(ang) * mid, R + math.sin(ang) * mid)
+            s.Rotation = math.deg(ang)
+            s.BackgroundColor3 = Color3.fromHSV(hue, 1, 1)
+            s.BorderSizePixel = 0
+            s.Parent = wheel
+        end
+
+        local preview = Instance.new("Frame")
+        preview.AnchorPoint = Vector2.new(0.5, 0.5)
+        preview.Position = UDim2.fromScale(0.5, 0.5)
+        preview.Size = UDim2.fromOffset(2 * (r0 - 4), 2 * (r0 - 4))
+        preview.BorderSizePixel = 0
+        preview.Parent = wheel
+        corner(preview, r0)
+        local function updatePreview()
+            preview.BackgroundColor3 = Color3.fromHSV(custom.h, custom.s, math.max(custom.v, 0.55))
+        end
+        updatePreview()
+
+        local marker = Instance.new("Frame")
+        marker.AnchorPoint = Vector2.new(0.5, 0.5)
+        marker.Size = UDim2.fromOffset(14, 14)
+        marker.BackgroundTransparency = 1
+        marker.ZIndex = 5
+        marker.Parent = wheel
+        corner(marker, 7)
+        local ms = Instance.new("UIStroke")
+        ms.Color = Color3.new(1, 1, 1)
+        ms.Thickness = 2.4
+        ms.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+        ms.Parent = marker
+        local a0 = custom.h * 2 * math.pi
+        marker.Position = UDim2.fromScale(0.5 + math.cos(a0) * midRatio, 0.5 + math.sin(a0) * midRatio)
+
+        local hit = Instance.new("TextButton")
+        hit.Position = UDim2.fromOffset(-14, -14)
+        hit.Size = UDim2.new(1, 28, 1, 28)
+        hit.BackgroundTransparency = 1
+        hit.Text = ""
+        hit.AutoButtonColor = false
+        hit.ZIndex = 6
+        hit.Parent = wheel
+
+        local function pick(input)
+            local size = wheel.AbsoluteSize.X
+            if size <= 0 then return end
+            local p = screenPos(input)
+            local dx = p.X - (wheel.AbsolutePosition.X + size / 2)
+            local dy = p.Y - (wheel.AbsolutePosition.Y + size / 2)
+            if dx * dx + dy * dy < 1 then return end
+            local ang = math.atan2(dy, dx)
+            custom.h = (math.deg(ang) % 360) / 360
+            marker.Position = UDim2.fromScale(0.5 + math.cos(ang) * midRatio, 0.5 + math.sin(ang) * midRatio)
+            updatePreview()
+            applyCustom()
+        end
+
+        hit.InputBegan:Connect(function(input)
+            if isPointer(input) then
+                pick(input)
+                beginDrag(input, pick, true)
+            end
+        end)
+
+        local ready = false
+        local r1 = createSlider(body, "Saturación", 0, 1, custom.s,
+            function(v) return string.format("%d%%", math.floor(v * 100 + 0.5)) end,
+            function(v)
+                custom.s = v
+                if ready then
+                    updatePreview()
+                    applyCustom()
+                end
+            end)
+        r1.BackgroundTransparency = 1
+        r1.Position = UDim2.fromOffset(2, 4 + 2 * R + 10)
+
+        local r2 = createSlider(body, "Brillo", 0.4, 1, custom.v,
+            function(v) return string.format("%d%%", math.floor(v * 100 + 0.5)) end,
+            function(v)
+                custom.v = v
+                if ready then
+                    updatePreview()
+                    applyCustom()
+                end
+            end)
+        r2.BackgroundTransparency = 1
+        r2.Position = UDim2.fromOffset(2, 4 + 2 * R + 10 + 52)
+        ready = true
+    end)
+end
+
+local S = {
+    esp = false, bot = false, target = nil, fijado = nil,
+    tp = false, infJump = false, noclip = false, fly = false,
+    up = false, down = false, boost = false, walls = false,
+    jumpPower = false, jumpPrevio = nil, noche = false, rosa = false,
+    neon = false, glow = false, gold = false, tag = true, hideNames = false,
+}
+
+local UIextra = {
+    dead = false, closing = false, filter = "",
+    setScrollLock = UI.setScrollLock,
+    setStatus = UI.setStatus,
+    refreshLists = nil, showCamStop = nil, showFijoStop = nil,
+    setRingPulse = nil,
+}
+UI.dead = false
+UI.closing = false
+UI.filter = ""
+
+local setNoclip, setWalls, setFpsBoost, setFly, setJump
+local setNoche, setRosa, setNeon, setGlow, setGold
+local aplicarTag, quitarTag
+local setBot, seleccionar, fijar, soltarFijo, tpSeleccionados, stopTP
+local quitarTodasDecos
+local repararSistema, reiniciarInterfaz
 
 --═══ FIN DEL BLOQUE B4 ═══
 
 --##################################################
---#  B4b  •  SELECCIONADOS
---##################################################
-local Sel = { list = {}, set = {} }
-
-local function selAdd(plr)
-    if not plr or plr.Parent ~= Players or Sel.set[plr] then return false end
-    Sel.set[plr] = true
-    Sel.list[#Sel.list + 1] = plr
-    if UI.refreshLists then UI.refreshLists() end
-    return true
-end
-
-local function selRemove(plr)
-    if not Sel.set[plr] then return false end
-    Sel.set[plr] = nil
-    for i = #Sel.list, 1, -1 do
-        if Sel.list[i] == plr then table.remove(Sel.list, i) end
-    end
-    if UI.refreshLists then UI.refreshLists() end
-    return true
-end
-
---═══ FIN DEL BLOQUE B4b ═══
-
---##################################################
---#  B4c  •  ESP
+--#  B4b  •  ESP ROJO
 --##################################################
 local ESP_MAX  = CONFIG.ESP_MAX
 local ESP_TICK = CONFIG.ESP_TICK
@@ -1592,13 +1469,13 @@ local function applyESP(plr)
 
     reg.conn = char.AncestryChanged:Connect(safe(function()
         if not char.Parent then removeESP(plr) end
-    end, "espAncestro", 4))
+    end, "espAncestro"))
 
     local hum = char:FindFirstChildOfClass("Humanoid")
     if hum then
         reg.connH = hum.Died:Connect(safe(function()
             task.delay(0.6, function() removeESP(plr) end)
-        end, "espDied", 4))
+        end, "espDied"))
     end
 end
 
@@ -1618,7 +1495,7 @@ local function hookPlayer(plr)
         if not S.esp then return end
         task.wait(1)
         if S.esp and alive() then pcall(applyESP, plr) end
-    end, "espRespawn", 4))
+    end, "espRespawn"))
 end
 
 local function pasoEsp()
@@ -1685,10 +1562,30 @@ local function pasoEsp()
     end
 end
 
---═══ FIN DEL BLOQUE B4c ═══
+--═══ FIN DEL BLOQUE B4b ═══
 --##################################################
---#  B5  •  CÁMARA
+--#  B5  •  SELECCIONADOS Y CÁMARA
 --##################################################
+local Sel = { list = {}, set = {} }
+
+local function selAdd(plr)
+    if not plr or plr.Parent ~= Players or Sel.set[plr] then return false end
+    Sel.set[plr] = true
+    Sel.list[#Sel.list + 1] = plr
+    if UI.refreshLists then UI.refreshLists() end
+    return true
+end
+
+local function selRemove(plr)
+    if not Sel.set[plr] then return false end
+    Sel.set[plr] = nil
+    for i = #Sel.list, 1, -1 do
+        if Sel.list[i] == plr then table.remove(Sel.list, i) end
+    end
+    if UI.refreshLists then UI.refreshLists() end
+    return true
+end
+
 local camHeld, camPrev, camPrevRot = false, nil, nil
 
 local camParams = RaycastParams.new()
@@ -1828,7 +1725,7 @@ local camBound = false
 RunService:BindToRenderStep(
     "DestroyaCam",
     Enum.RenderPriority.Camera.Value + 1,
-    safe(function(dt) camStep(dt) end, "camStep", 5)
+    safe(function(dt) camStep(dt) end, "camStep")
 )
 camBound = true
 
@@ -1921,7 +1818,7 @@ end
 --═══ FIN DEL BLOQUE B5 ═══
 
 --##################################################
---#  B5b  •  TELETRANSPORTE
+--#  B5b  •  TELETRANSPORTE Y NOMBRES OCULTOS
 --##################################################
 local tpTarget
 
@@ -1968,11 +1865,6 @@ tpSeleccionados = function()
     teletransportar(primero)
 end
 
---═══ FIN DEL BLOQUE B5b ═══
-
---##################################################
---#  B5c  •  NOMBRES OCULTOS
---##################################################
 local hideSaved = {}
 
 local function restaurarNombre(plr)
@@ -2049,9 +1941,9 @@ local function pasoNombres()
     end
 end
 
---═══ FIN DEL BLOQUE B5c ═══
+--═══ FIN DEL BLOQUE B5b ═══
 --##################################################
---#  B6  •  NOCLIP
+--#  B6  •  NOCLIP Y SALTO
 --##################################################
 do
     local saved = {}
@@ -2093,7 +1985,7 @@ do
                 pcall(function() p.CanCollide = false end)
             end
         end
-    end, "noclip", 6)))
+    end, "noclip")))
 
     track(player.CharacterAdded:Connect(function()
         table.clear(saved)
@@ -2101,11 +1993,6 @@ do
     end))
 end
 
---═══ FIN DEL BLOQUE B6 ═══
-
---##################################################
---#  B6b  •  SALTO
---##################################################
 local ultimoImpulso = 0
 
 local function impulso()
@@ -2166,7 +2053,7 @@ track(player.CharacterAdded:Connect(safe(function()
     task.wait(0.8)
     local _, hum = getParts()
     aplicarJumpPower(hum)
-end, "jumpRespawn", 6)))
+end, "jumpRespawn")))
 
 track(UserInputService.JumpRequest:Connect(safe(function()
     local _, hum = getParts()
@@ -2175,12 +2062,12 @@ track(UserInputService.JumpRequest:Connect(safe(function()
         and hum.FloorMaterial == Enum.Material.Air then
         pcall(function() hum:ChangeState(Enum.HumanoidStateType.Jumping) end)
     end
-end, "salto", 6)))
+end, "salto")))
 
---═══ FIN DEL BLOQUE B6b ═══
+--═══ FIN DEL BLOQUE B6 ═══
 
 --##################################################
---#  B6c  •  CIELOS
+--#  B6b  •  CIELOS
 --##################################################
 local L_SNAP, skyObj
 
@@ -2309,10 +2196,10 @@ setRosa = function(on, forzar)
     end
 end
 
---═══ FIN DEL BLOQUE B6c ═══
+--═══ FIN DEL BLOQUE B6b ═══
 
 --##################################################
---#  B6d  •  NEÓN, BRILLO Y LUZ DORADA
+--#  B6c  •  NEÓN, BRILLO Y LUZ DORADA
 --##################################################
 local neonLight, glowHL, goldLight
 
@@ -2398,12 +2285,12 @@ track(player.CharacterAdded:Connect(safe(function()
     if S.neon then pcall(aplicarNeon) end
     if S.glow then pcall(aplicarGlow) end
     if S.gold then pcall(aplicarGold) end
-end, "efectosRespawn", 6)))
+end, "efectosRespawn")))
 
---═══ FIN DEL BLOQUE B6d ═══
+--═══ FIN DEL BLOQUE B6c ═══
 
 --##################################################
---#  B6e  •  ETIQUETA DE DISCORD
+--#  B6d  •  ETIQUETA DE DISCORD
 --##################################################
 local tagGui, tagShine
 
@@ -2492,10 +2379,10 @@ aplicarTag = function()
     boton.Activated:Connect(safe(function()
         pcall(function() setclipboard(CONFIG.DISCORD) end)
         notify("Enlace copiado")
-    end, "tag", 6))
+    end, "tag"))
 end
 
---═══ FIN DEL BLOQUE B6e ═══
+--═══ FIN DEL BLOQUE B6d ═══
 --##################################################
 --#  B7  •  FPS BOOST
 --##################################################
@@ -2504,8 +2391,7 @@ do
     local glob, conn, token = {}, nil, 0
 
     local KIND = {
-        ParticleEmitter = "fx", Trail = "fx", Smoke = "fx", Fire = "fx",
-        Sparkles = "fx", Beam = "fx",
+        ParticleEmitter = "fx", Trail = "fx", Smoke = "fx", Fire = "fx", Sparkles = "fx", Beam = "fx",
         PointLight = "fx", SpotLight = "fx", SurfaceLight = "fx", Clouds = "fx",
         BloomEffect = "fx", BlurEffect = "fx", ColorCorrectionEffect = "fx",
         DepthOfFieldEffect = "fx", SunRaysEffect = "fx",
@@ -2519,14 +2405,12 @@ do
     end
 
     local function boost(inst)
-        if not S.boost or not inst or not inst.Parent or orig[inst] then return end
-
+        if not S.boost or orig[inst] then return end
         local kind = KIND[inst.ClassName]
         if not kind then
             if inst.ClassName == "Terrain" or not inst:IsA("BasePart") then return end
             kind = "part"
         end
-
         local saved
         pcall(function()
             if kind == "fx" then
@@ -2538,21 +2422,18 @@ do
                 inst.Transparency = 1
             elseif kind == "atmo" then
                 saved = { Density = inst.Density, Haze = inst.Haze }
-                inst.Density, inst.Haze = 0, 0
+                inst.Density = 0
+                inst.Haze = 0
             elseif kind == "sa" then
                 if isCharacter(inst) then return end
-                saved = { Parent = inst.Parent, Orig = inst }
+                saved = { Parent = inst.Parent }
                 inst.Parent = nil
             elseif kind == "boom" then
                 saved = { Visible = inst.Visible }
                 inst.Visible = false
             else
                 if isCharacter(inst) then return end
-                saved = {
-                    Material = inst.Material,
-                    Reflectance = inst.Reflectance,
-                    CastShadow = inst.CastShadow,
-                }
+                saved = { Material = inst.Material, Reflectance = inst.Reflectance, CastShadow = inst.CastShadow }
                 inst.Material = Enum.Material.SmoothPlastic
                 inst.Reflectance = 0
                 inst.CastShadow = false
@@ -2574,7 +2455,6 @@ do
             boost(list[i])
             if os.clock() - t0 > 0.008 then
                 RunService.Heartbeat:Wait()
-                if myToken ~= token or not S.boost then return end
                 t0 = os.clock()
             end
         end
@@ -2598,8 +2478,7 @@ do
             Lighting.ShadowSoftness = 0
         end)
         pcall(function()
-            glob.EnvD = Lighting.EnvironmentDiffuseScale
-            glob.EnvS = Lighting.EnvironmentSpecularScale
+            glob.EnvD, glob.EnvS = Lighting.EnvironmentDiffuseScale, Lighting.EnvironmentSpecularScale
             Lighting.EnvironmentDiffuseScale = 0
             Lighting.EnvironmentSpecularScale = 0
         end)
@@ -2610,11 +2489,7 @@ do
         end)
         pcall(function()
             local t = Workspace.Terrain
-            glob.Terrain = {
-                WaterWaveSize = t.WaterWaveSize,
-                WaterWaveSpeed = t.WaterWaveSpeed,
-                WaterReflectance = t.WaterReflectance,
-            }
+            glob.Terrain = { WaterWaveSize = t.WaterWaveSize, WaterWaveSpeed = t.WaterWaveSpeed, WaterReflectance = t.WaterReflectance }
             glob.Decoration = t.Decoration
             t.WaterWaveSize, t.WaterWaveSpeed, t.WaterReflectance = 0, 0, 0
             t.Decoration = false
@@ -2628,18 +2503,10 @@ do
     end
 
     local function restoreGlobal()
-        pcall(function()
-            if glob.Quality then settings().Rendering.QualityLevel = glob.Quality end
-        end)
-        pcall(function()
-            if glob.Mesh then settings().Rendering.MeshPartDetailLevel = glob.Mesh end
-        end)
-        pcall(function()
-            if glob.Shadows ~= nil then Lighting.GlobalShadows = glob.Shadows end
-        end)
-        pcall(function()
-            if glob.Soft ~= nil then Lighting.ShadowSoftness = glob.Soft end
-        end)
+        pcall(function() if glob.Quality then settings().Rendering.QualityLevel = glob.Quality end end)
+        pcall(function() if glob.Mesh then settings().Rendering.MeshPartDetailLevel = glob.Mesh end end)
+        pcall(function() if glob.Shadows ~= nil then Lighting.GlobalShadows = glob.Shadows end end)
+        pcall(function() if glob.Soft ~= nil then Lighting.ShadowSoftness = glob.Soft end end)
         pcall(function()
             if glob.EnvD then
                 Lighting.EnvironmentDiffuseScale = glob.EnvD
@@ -2647,64 +2514,32 @@ do
             end
         end)
         pcall(function()
-            if glob.Mat ~= nil then
-                game:GetService("MaterialService").Use2022Materials = glob.Mat
-            end
+            if glob.Mat ~= nil then game:GetService("MaterialService").Use2022Materials = glob.Mat end
         end)
         pcall(function()
             if glob.Terrain then
                 for k, v in pairs(glob.Terrain) do Workspace.Terrain[k] = v end
             end
-            if glob.Decoration ~= nil then
-                Workspace.Terrain.Decoration = glob.Decoration
-            end
+            if glob.Decoration ~= nil then Workspace.Terrain.Decoration = glob.Decoration end
         end)
         pcall(function()
-            if glob.Tech and sethiddenproperty then
-                sethiddenproperty(Lighting, "Technology", glob.Tech)
-            end
+            if glob.Tech and sethiddenproperty then sethiddenproperty(Lighting, "Technology", glob.Tech) end
         end)
         glob = {}
-    end
-
-    local function restaurarTodo()
-        local lista = {}
-        for inst in pairs(orig) do lista[#lista + 1] = inst end
-
-        for _, inst in ipairs(lista) do
-            local saved = orig[inst]
-            orig[inst] = nil
-            if saved then
-                pcall(function()
-                    for prop, value in pairs(saved) do
-                        if prop ~= "Parent" and prop ~= "Orig" then
-                            inst[prop] = value
-                        end
-                    end
-                    if saved.Parent and saved.Orig then
-                        saved.Orig.Parent = saved.Parent
-                    end
-                end)
-            end
-        end
-        table.clear(orig)
-        restoreGlobal()
     end
 
     setFpsBoost = function(on, forzar)
         on = on and true or false
         if on == S.boost and not forzar then return end
-
+        S.boost = on
         token += 1
         local myToken = token
-        S.boost = on
-
         if on then
             applyGlobal()
             if conn then pcall(function() conn:Disconnect() end) end
             conn = Workspace.DescendantAdded:Connect(safe(function(inst)
                 if S.boost then task.defer(boost, inst) end
-            end, "boostNew", 7))
+            end, "boostNew"))
             task.spawn(function()
                 sweep(Lighting:GetDescendants(), myToken)
                 local cam = Workspace.CurrentCamera
@@ -2716,7 +2551,23 @@ do
                 pcall(function() conn:Disconnect() end)
                 conn = nil
             end
-            restaurarTodo()
+            local lista = {}
+            for inst in pairs(orig) do lista[#lista + 1] = inst end
+            for _, inst in ipairs(lista) do
+                local saved = orig[inst]
+                orig[inst] = nil
+                if saved then
+                    pcall(function()
+                        for prop, value in pairs(saved) do inst[prop] = value end
+                        if saved.Parent then
+                            local ok, obj = pcall(Instance.new, inst.ClassName)
+                            if ok and obj then obj:Destroy() end
+                        end
+                    end)
+                end
+            end
+            table.clear(orig)
+            restoreGlobal()
         end
     end
 end
@@ -2886,10 +2737,10 @@ do
     stroke(search, "Acc", 1, 0.5)
 
     UI.filter = ""
-    search:GetPropertyChangedSignal("Text"):Connect(safe(function()
-        UI.filter = string.lower(search.Text or "")
+    search:GetPropertyChangedSignal("Text"):Connect(function()
+        UI.filter = string.lower(search.Text)
         if UI.refreshLists then UI.refreshLists() end
-    end, "filtro", 8))
+    end)
 
     createSection(ListPage, "Jugadores conectados")
 
@@ -2899,23 +2750,18 @@ do
     container.AutomaticSize = Enum.AutomaticSize.Y
     container.LayoutOrder = nextOrder()
     container.Parent = ListPage
-
     local layout = Instance.new("UIListLayout")
     layout.Padding = UDim.new(0, 8)
     layout.SortOrder = Enum.SortOrder.LayoutOrder
     layout.Parent = container
 
     refreshList = function()
-        if not container.Parent then return end
         for _, c in ipairs(container:GetChildren()) do
             if c:IsA("GuiObject") then c:Destroy() end
         end
-
         local n = 0
         for _, plr in ipairs(Players:GetPlayers()) do
-            if plr ~= player
-                and (UI.filter == ""
-                    or string.find(string.lower(plr.Name), UI.filter, 1, true)) then
+            if plr ~= player and (UI.filter == "" or string.find(string.lower(plr.Name), UI.filter, 1, true)) then
                 n += 1
                 local isTarget = S.target == plr
                 local isSel = Sel.set[plr] == true
@@ -2941,47 +2787,28 @@ do
                 corner(accent, 2)
 
                 plain(btn, "@" .. plr.Name, 13, F.head, C.White,
-                    UDim2.fromOffset(12, 0), UDim2.new(1, -108, 1, 0)).TextTruncate =
-                    Enum.TextTruncate.AtEnd
+                    UDim2.fromOffset(12, 0), UDim2.new(1, -66, 1, 0)).TextTruncate = Enum.TextTruncate.AtEnd
 
                 if isTarget then
-                    plain(btn, "OBJETIVO", 9, F.section, C.Acc2,
-                        UDim2.new(1, -140, 0, 0), UDim2.fromOffset(46, 34),
-                        Enum.TextXAlignment.Right)
+                    plain(btn, "OBJETIVO", 9, F.section, C.Acc2, UDim2.new(1, -104, 0, 0),
+                        UDim2.fromOffset(46, 34), Enum.TextXAlignment.Right)
                 end
-
-                local tp = Instance.new("TextButton")
-                tp.Size = UDim2.fromOffset(30, 24)
-                tp.Position = UDim2.new(1, -70, 0.5, -12)
-                tp.BackgroundColor3 = C.Tab
-                tp.BackgroundTransparency = 0.25
-                tp.Text = "TP"
-                tp.TextSize = 10
-                tp.Font = F.section
-                tp.TextColor3 = C.Acc2
-                tp.AutoButtonColor = false
-                tp.Parent = btn
-                corner(tp, 7)
-                squish(tp, 0.9)
 
                 local plus = createMiniButton(btn, "plus", 24)
                 plus.AnchorPoint = Vector2.new(1, 0.5)
                 plus.Position = UDim2.new(1, -8, 0.5, 0)
                 plus.BackgroundTransparency = isSel and 0.72 or 0.2
 
-                btn.Activated:Connect(safe(function() seleccionar(plr) end, "lista", 8))
-                tp.Activated:Connect(safe(function() teletransportar(plr) end, "listaTP", 8))
+                btn.Activated:Connect(safe(function() seleccionar(plr) end, "lista"))
                 plus.Activated:Connect(safe(function()
                     if selAdd(plr) then
                         notify("@" .. plr.Name .. " en Seleccionados")
-                        showPage("Seleccionados")
                     else
                         notify("Ya está en la lista")
                     end
-                end, "agregar", 8))
+                end, "agregar"))
             end
         end
-
         if n == 0 then
             local e = plain(container, "No hay jugadores", 11, F.body, C.Gray,
                 nil, UDim2.new(1, 0, 0, 30), Enum.TextXAlignment.Center)
@@ -2997,9 +2824,8 @@ end
 --##################################################
 do
     createSection(SelPage, "Seleccionados")
-
     local hint = plain(SelPage,
-        "Agrega con el + de la Lista. Toca un nombre y la cámara se fija hasta que la sueltes.",
+        "Agrega con el + de la Lista. Toca un nombre y la cámara se fija hasta que lo sueltes.",
         10, F.body, C.Gray, nil, UDim2.new(1, -4, 0, 0))
     hint.LayoutOrder = nextOrder()
     hint.TextWrapped = true
@@ -3011,25 +2837,21 @@ do
     selContainer.AutomaticSize = Enum.AutomaticSize.Y
     selContainer.LayoutOrder = nextOrder()
     selContainer.Parent = SelPage
-
     local sl = Instance.new("UIListLayout")
     sl.Padding = UDim.new(0, 10)
     sl.SortOrder = Enum.SortOrder.LayoutOrder
     sl.Parent = selContainer
 
     refreshSel = function()
-        if not selContainer.Parent then return end
         for _, c in ipairs(selContainer:GetChildren()) do
             if c:IsA("GuiObject") then c:Destroy() end
         end
-
         if #Sel.list == 0 then
-            local e = plain(selContainer, "Aún no hay nadie seleccionado", 11, F.body, C.Gray,
+            local e = plain(selContainer, "Aún no hay jugadores seleccionados", 11, F.body, C.Gray,
                 nil, UDim2.new(1, 0, 0, 30), Enum.TextXAlignment.Center)
             e.LayoutOrder = 1
             return
         end
-
         for i, plr in ipairs(Sel.list) do
             local esFijo = S.fijado == plr
             local esTarget = S.target == plr and S.bot
@@ -3041,9 +2863,8 @@ do
             entry.Parent = selContainer
 
             local nameBtn = Instance.new("TextButton")
-            nameBtn.Size = UDim2.new(1, -44, 0, 34)
-            nameBtn.BackgroundColor3 = esFijo and ESP_FILL
-                or (esTarget and C.RowOn or C.Row)
+            nameBtn.Size = UDim2.new(1, -38, 0, 34)
+            nameBtn.BackgroundColor3 = esFijo and ESP_FILL or (esTarget and C.RowOn or C.Row)
             nameBtn.BackgroundTransparency = esFijo and 0.45 or 0.55
             nameBtn.Text = ""
             nameBtn.AutoButtonColor = false
@@ -3061,31 +2882,26 @@ do
             corner(accent, 2)
 
             plain(nameBtn, "@" .. plr.Name, 13, F.head, C.White,
-                UDim2.fromOffset(12, 0), UDim2.new(1, -94, 1, 0)).TextTruncate =
-                Enum.TextTruncate.AtEnd
-
+                UDim2.fromOffset(12, 0), UDim2.new(1, -100, 1, 0)).TextTruncate = Enum.TextTruncate.AtEnd
             if esFijo then
-                plain(nameBtn, "FIJO", 10, F.section, ESP_LINE,
-                    UDim2.new(1, -80, 0, 0), UDim2.fromOffset(72, 34),
-                    Enum.TextXAlignment.Right)
+                plain(nameBtn, "FIJO", 10, F.section, ESP_LINE, UDim2.new(1, -86, 0, 0),
+                    UDim2.fromOffset(78, 34), Enum.TextXAlignment.Right)
             elseif esTarget then
-                plain(nameBtn, "OBJETIVO", 10, F.section, ESP_LINE,
-                    UDim2.new(1, -80, 0, 0), UDim2.fromOffset(72, 34),
-                    Enum.TextXAlignment.Right)
+                plain(nameBtn, "OBJETIVO", 10, F.section, ESP_LINE, UDim2.new(1, -86, 0, 0),
+                    UDim2.fromOffset(78, 34), Enum.TextXAlignment.Right)
             end
-
-            nameBtn.Activated:Connect(safe(function() fijar(plr) end, "seleccionado", 8))
+            nameBtn.Activated:Connect(safe(function() fijar(plr) end, "seleccionado"))
 
             local minus = createMiniButton(entry, "minus", 30)
-            minus.Position = UDim2.new(1, -36, 0, 2)
+            minus.Position = UDim2.new(1, -30, 0, 2)
             minus.Activated:Connect(safe(function()
                 if S.fijado == plr then
                     S.fijado = nil
                     S.target = nil
                     syncBot()
                 end
-                if selRemove(plr) then notify("@" .. plr.Name .. " fuera") end
-            end, "quitar", 8))
+                if selRemove(plr) then notify("@" .. plr.Name .. " quitado") end
+            end, "quitar"))
         end
     end
 end
@@ -3094,11 +2910,13 @@ UI.refreshLists = debounced(function()
     if refreshList then refreshList() end
     if refreshSel then refreshSel() end
 end)
+onThemeSlow(UI.refreshLists)
+UI.refreshLists()
 
 track(Players.PlayerAdded:Connect(safe(function(plr)
     hookPlayer(plr)
     UI.refreshLists()
-end, "PlayerAdded", 8)))
+end, "PlayerAdded")))
 
 track(Players.PlayerRemoving:Connect(safe(function(plr)
     removeESP(plr)
@@ -3108,7 +2926,7 @@ track(Players.PlayerRemoving:Connect(safe(function(plr)
 
     if Sel.set[plr] then
         selRemove(plr)
-        notify("@" .. plr.Name .. " salió y se quitó")
+        notify("@" .. plr.Name .. " salió y se quitó de la lista")
     end
 
     if S.fijado == plr then
@@ -3122,327 +2940,19 @@ track(Players.PlayerRemoving:Connect(safe(function(plr)
     end
 
     task.delay(0.3, UI.refreshLists)
-end, "PlayerRemoving", 8)))
+end, "PlayerRemoving")))
 
 for _, plr in ipairs(Players:GetPlayers()) do hookPlayer(plr) end
 
 --═══ FIN DEL BLOQUE B8b ═══
 --##################################################
---#  B9  •  MOTOR DE ANIM PACK  (Delta, integrado)
---##################################################
--- Los packs se aplican junto con Gold skin. El motor
--- se pausa solo durante el vuelo y al morir.
-
-local PACKS = {
-    ["Ninja"]      = {walk=656121766, run=656118852, jump=656117878, fall=656115606, idle=656117400},
-    ["Knight"]     = {walk=657552124, run=657564596, jump=658409194, fall=657600338, idle=657595757},
-    ["Zombie"]     = {walk=616168032, run=616163682, jump=616161997, fall=616157476, idle=616158929},
-    ["Werewolf"]   = {walk=1083178339, run=1083216690, jump=1083218792, fall=1083189019, idle=1083195517},
-    ["Vampire"]    = {walk=1083473930, run=1083462077, jump=1083455352, fall=1083443587, idle=1083445855},
-    ["Levitation"] = {walk=616013216, run=616010382, jump=616008936, fall=616005863, idle=616006778},
-    ["Robot"]      = {walk=616095330, run=616091570, jump=616090535, fall=616087089, idle=616088211},
-    ["Stylish"]    = {walk=616146177, run=616140816, jump=616139451, fall=616134815, idle=616136790},
-    ["Superhero"]  = {walk=616122287, run=616117076, jump=616115533, fall=616108001, idle=616111295},
-    ["Mage"]       = {walk=707897309, run=707861613, jump=707853694, fall=707829716, idle=707742142},
-    ["Cartoony"]   = {walk=742640026, run=742638842, jump=742637942, fall=742637151, idle=742637544},
-    ["Pirate"]     = {walk=750785693, run=750783738, jump=750782230, fall=750780242, idle=750781874},
-    ["Toy"]        = {walk=782843345, run=782842708, jump=782847020, fall=782846423, idle=782841498},
-    ["Elder"]      = {walk=845403856, run=845386501, jump=845398858, fall=845396048, idle=845397899},
-    ["Astronaut"]  = {walk=891636393, run=891636393, jump=891627522, fall=891617961, idle=891621366},
-    ["Bubbly"]     = {walk=910034870, run=910025107, jump=910016857, fall=910001910, idle=910004836},
-    ["Rthro"]      = {walk=2510202577, run=2510198475, jump=2510197830, fall=2510195892, idle=2510197257},
-}
-
-local animTracks, animState = {}, nil
-local animHum, animRoot, animator, animChar
-local animActivo = false
-local animAvisoR6 = false
-
-local function animLimpiar()
-    for _, t in pairs(animTracks) do
-        pcall(function() t:Stop(0.15) end)
-    end
-    animTracks = {}
-    animState = nil
-end
-
-local function animRestaurarAnimate()
-    if animChar and animChar.Parent then
-        local an = animChar:FindFirstChild("Animate")
-        if an then pcall(function() an.Disabled = false end) end
-    end
-end
-
-local function animConstruir(pack)
-    animLimpiar()
-    if not animator then return false end
-    for nombre, id in pairs(pack) do
-        local anim = Instance.new("Animation")
-        anim.AnimationId = "rbxassetid://" .. id
-        local ok, pista = pcall(function() return animator:LoadAnimation(anim) end)
-        if ok and pista then
-            pista.Priority = (nombre == "idle")
-                and Enum.AnimationPriority.Idle
-                or Enum.AnimationPriority.Movement
-            pista.Looped = true
-            animTracks[nombre] = pista
-        end
-        pcall(function() anim.Destroy(anim) end)
-    end
-    return next(animTracks) ~= nil
-end
-
-local function animTocar(nombre)
-    if animState == nombre or not animTracks[nombre] then return end
-    if animState and animTracks[animState] then
-        pcall(function() animTracks[animState]:Stop(0.2) end)
-    end
-    pcall(function() animTracks[nombre]:Play(0.2) end)
-    animState = nombre
-end
-
-animStop = function()
-    animActivo = false
-    animLimpiar()
-    animRestaurarAnimate()
-end
-
-animApply = function(nombre)
-    if not nombre then return false end
-    local pack = PACKS[nombre]
-    if not pack then return false end
-
-    local char = player.Character
-    if not char or not char.Parent then
-        notify("Sin personaje para la animación")
-        return false
-    end
-
-    animHum = char:FindFirstChildOfClass("Humanoid")
-    animRoot = char:FindFirstChild("HumanoidRootPart")
-    if not animHum or animHum.Health <= 0 or not animRoot then
-        notify("Personaje no listo para animar")
-        return false
-    end
-
-    animChar = char
-    animator = animHum:FindFirstChildOfClass("Animator")
-
-    if not animator then
-        local okA, nuevo = pcall(function()
-            local a = Instance.new("Animator")
-            a.Parent = animHum
-            return a
-        end)
-        if okA and nuevo then animator = nuevo end
-    end
-
-    if not animator then
-        notify("Este rig no admite anim pack")
-        return false
-    end
-
-    if not char:FindFirstChild("UpperTorso") and not animAvisoR6 then
-        animAvisoR6 = true
-        warn("[DestroyaHub] B9 / rig R6: las animaciones se verán raras")
-    end
-
-    animActivo = false
-    animState = nil
-    local an = char:FindFirstChild("Animate")
-    if an then pcall(function() an.Disabled = true end) end
-
-    for _, t in ipairs(animator:GetPlayingAnimationTracks()) do
-        pcall(function() t:Stop(0.1) end)
-    end
-
-    if not animConstruir(pack) then
-        notify("No se pudo cargar el pack " .. nombre)
-        return false
-    end
-
-    animActivo = true
-    return true
-end
-
-local animConn = RunService.RenderStepped:Connect(safe(function()
-    if not animActivo or not animHum or not animRoot then return end
-    if animHum.Health <= 0 or not animHum.Parent then return end
-
-    if S.fly then
-        if animState then animLimpiar() end
-        return
-    end
-    if humIdleBlocked() then return end
-
-    local v = animRoot.AssemblyLinearVelocity
-    local plano = Vector3.new(v.X, 0, v.Z).Magnitude
-    local st = animHum:GetState()
-
-    if st == Enum.HumanoidStateType.Jumping then
-        animTocar("jump")
-    elseif st == Enum.HumanoidStateType.Freefall then
-        animTocar("fall")
-    elseif animHum.MoveDirection.Magnitude < 0.1 or plano < 1 then
-        animTocar("idle")
-    elseif plano > 15 then
-        animTocar("run")
-    else
-        animTocar("walk")
-    end
-end, "animTick", 9))
-track(animConn)
-
-track(player.CharacterAdded:Connect(safe(function(c)
-    animTracks, animState = {}, nil
-    animHum, animRoot, animator, animChar = nil, nil, nil, nil
-    animActivo = false
-    if not UI.animOn or not UI.pack then return end
-    if not decoOnActivo() then return end
-    task.wait(1.2)
-    if UI.animOn and UI.pack then pcall(animApply, UI.pack) end
-end, "animRespawn", 9)))
-
---═══ FIN DEL BLOQUE B9 ═══
-
---##################################################
---#  B9b  •  SELECTOR DE PACK
---##################################################
-local packBtns = {}
-
-UI.packPintar = function()
-    for nombre, api in pairs(packBtns) do
-        local sel = (UI.pack == nombre)
-        pcall(function()
-            api.Row.BackgroundColor3 = sel and C.Oro or C.Row
-            api.Row.BackgroundTransparency = sel and 0.4 or 0.6
-        end)
-    end
-end
-
-do
-    local marco = Instance.new("Frame")
-    marco.Size = UDim2.new(1, -4, 0, 132)
-    marco.BackgroundTransparency = 0.55
-    marco.LayoutOrder = nextOrder()
-    marco.Parent = G.anim
-    bind(marco, "BackgroundColor3", "Row")
-    corner(marco, 10)
-    stroke(marco, "Acc", 1, 0.55)
-
-    local scroll = Instance.new("ScrollingFrame")
-    scroll.Size = UDim2.fromScale(1, 1)
-    scroll.BackgroundTransparency = 1
-    scroll.BorderSizePixel = 0
-    scroll.ScrollBarThickness = 3
-    scroll.CanvasSize = UDim2.new()
-    scroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
-    scroll.Parent = marco
-    bind(scroll, "ScrollBarImageColor3", "Acc")
-
-    local pad = Instance.new("UIPadding")
-    pad.PaddingTop = UDim.new(0, 6)
-    pad.PaddingBottom = UDim.new(0, 6)
-    pad.PaddingLeft = UDim.new(0, 6)
-    pad.PaddingRight = UDim.new(0, 6)
-    pad.Parent = scroll
-
-    local grid = Instance.new("UIGridLayout")
-    grid.CellSize = UDim2.new(0.5, -4, 0, 26)
-    grid.CellPadding = UDim2.fromOffset(4, 4)
-    grid.SortOrder = Enum.SortOrder.LayoutOrder
-    grid.Parent = scroll
-
-    local function packBoton(nombre, orden)
-        local b = Instance.new("TextButton")
-        b.LayoutOrder = orden
-        b.Size = UDim2.new()
-        b.BackgroundColor3 = C.Row
-        b.BackgroundTransparency = 0.6
-        b.Text = string.upper(nombre)
-        b.TextSize = 10
-        b.Font = F.head
-        b.TextColor3 = C.White
-        b.AutoButtonColor = false
-        b.TextTruncate = Enum.TextTruncate.AtEnd
-        b.Parent = scroll
-        corner(b, 7)
-        squish(b, 0.94)
-
-        local api = { Row = b }
-        packBtns[nombre] = api
-
-        b.Activated:Connect(safe(function()
-            UI.pack = nombre
-            UI.packPintar()
-            if UI.animOn and decoOnActivo() then
-                if animApply(nombre) then
-                    notify("Animación: " .. nombre)
-                end
-            else
-                notify("Pack elegido: " .. nombre)
-            end
-        end, "pack", 9))
-    end
-
-    local orden = 0
-    local nombres = {}
-    for nombre in pairs(PACKS) do nombres[#nombres + 1] = nombre end
-    table.sort(nombres)
-
-    orden += 1
-    local sinB = Instance.new("TextButton")
-    sinB.LayoutOrder = orden
-    sinB.Size = UDim2.new()
-    sinB.BackgroundColor3 = C.Tab
-    sinB.BackgroundTransparency = 0.5
-    sinB.Text = "SIN ANIMACIÓN"
-    sinB.TextSize = 10
-    sinB.Font = F.head
-    sinB.TextColor3 = C.Gray
-    sinB.AutoButtonColor = false
-    sinB.Parent = scroll
-    corner(sinB, 7)
-    squish(sinB, 0.94)
-    sinB.Activated:Connect(safe(function()
-        UI.pack = nil
-        UI.packPintar()
-        animStop()
-        notify("Sin animación")
-    end, "packOff", 9))
-
-    for _, nombre in ipairs(nombres) do
-        orden += 1
-        packBoton(nombre, orden)
-    end
-
-    UI.packPintar()
-end
-
-UI.animToggle = createButton(G.anim, "Animación dorada",
-    "Aplica el pack al activar Gold skin", function(v)
-        UI.animOn = v
-        if v then
-            if decoOnActivo() and UI.pack then
-                if animApply(UI.pack) then notify("Animación activada") end
-            else
-                notify("Animación activada")
-            end
-        else
-            animStop()
-            notify("Animación desactivada")
-        end
-    end)
-UI.animToggle.Set(true, true)
-
---═══ FIN DEL BLOQUE B9b ═══
---##################################################
---#  B10  •  GOLD SKIN (aura + luz de piso + alas)
+--#  B9  •  GOLD SKIN (aura + luz de piso + alas + ninja)
 --##################################################
 local decoData = {}
 local decoOn = {}
 local decoBotones = {}
 local decoAngulo = 0
+local animGuardada = nil
 
 local function decoFolder(nombre)
     local char = player.Character
@@ -3481,9 +2991,35 @@ local function soldar(p, hueso, offset)
 end
 
 --==================================================
+-- CAMINATA NINJA
+--==================================================
+local function ponerCaminataNinja()
+    local char = player.Character
+    if not char then return end
+    local an = char:FindFirstChild("Animate")
+    local walk = an and an:FindFirstChild("walk")
+    local wa = walk and walk:FindFirstChild("WalkAnim")
+    if not wa then return end
+    animGuardada = wa.AnimationId
+    pcall(function() wa.AnimationId = CONFIG.NINJA_WALK end)
+end
+
+local function quitarCaminataNinja()
+    local char = player.Character
+    if char then
+        local an = char:FindFirstChild("Animate")
+        local walk = an and an:FindFirstChild("walk")
+        local wa = walk and walk:FindFirstChild("WalkAnim")
+        if wa and animGuardada then
+            pcall(function() wa.AnimationId = animGuardada end)
+        end
+    end
+    animGuardada = nil
+end
+
+--==================================================
 --   cuerpo dorado macizo + contorno dorado tipo ESP
 --   + aura de orbes + aro de luz en el piso + alas
---   + anim pack elegido
 --==================================================
 local function dGoldSkin(on)
     local f, char = decoFolder("goldskin")
@@ -3492,7 +3028,7 @@ local function dGoldSkin(on)
     if not root then return end
     local torso = char:FindFirstChild("UpperTorso") or char:FindFirstChild("Torso")
 
-    -- 1) pintura dorada maciza (solo piezas del avatar)
+    -- 1) pintura dorada maciza
     local guardado = {}
     for _, p in ipairs(char:GetDescendants()) do
         if p:IsA("BasePart") then
@@ -3553,7 +3089,7 @@ local function dGoldSkin(on)
     luzPiso.Shadows = false
     luzPiso.Parent = piso
 
-    -- 5) alas doradas (baten de arriba abajo)
+    -- 5) alas doradas
     local alas = {}
     if torso then
         for _, lado in ipairs({ -1, 1 }) do
@@ -3585,15 +3121,13 @@ local function dGoldSkin(on)
         luzPiso = luzPiso, alas = alas, vis = 0,
     }
 
-    -- 6) anim pack
-    if UI.animOn and UI.pack and type(animApply) == "function" then
-        pcall(animApply, UI.pack)
-    end
+    -- 6) caminata ninja
+    pcall(ponerCaminataNinja)
 end
 
 local DECO = {
     { id = "goldskin", nombre = "Gold skin",
-      desc = "Dorado macizo, aura, luz de piso, alas y animación",
+      desc = "Dorado macizo, aura, luz de piso, alas y caminata ninja",
       fn = dGoldSkin },
 }
 
@@ -3603,7 +3137,7 @@ local function quitarDeco(id)
     decoOn[id] = nil
 
     if id == "goldskin" then
-        pcall(animStop)
+        pcall(quitarCaminataNinja)
         if d then
             if d.pulso then pcall(function() d.pulso:Cancel() end) end
             if d.hl then pcall(function() d.hl:Destroy() end) end
@@ -3647,18 +3181,6 @@ local function ponerDeco(id)
     decoOn[id] = true
 end
 
-local function alternarDeco(id, on)
-    if on then ponerDeco(id) else quitarDeco(id) end
-end
-
-function decoOnActivo()
-    return decoOn.goldskin == true
-end
-
-function humIdleBlocked()
-    return false
-end
-
 quitarTodasDecos = function()
     local lista = {}
     for id in pairs(decoData) do lista[#lista + 1] = id end
@@ -3677,7 +3199,6 @@ local function pasoDecos(dt)
     local d = decoData.goldskin
     if not d or not d.root or not d.root.Parent then return end
 
-    -- orbes del aura
     for _, it in ipairs(d.welds) do
         if it.w and it.w.Parent then
             local a = it.fase + decoAngulo * ((it.radio < 2) and 1.6 or -1.2)
@@ -3686,14 +3207,12 @@ local function pasoDecos(dt)
         end
     end
 
-    -- aro de luz girando
     if d.wPiso and d.wPiso.Parent then
         d.wPiso.CFrame = CFrame.new(0, -2.9, 0)
             * CFrame.Angles(0, 0, math.rad(90))
             * CFrame.Angles(0, decoAngulo * 0.7, 0)
     end
 
-    -- alas: aparecen al brincar o quieto, se ocultan caminando
     local _, hum = getParts()
     local v = d.root.AssemblyLinearVelocity
     local vel = Vector3.new(v.X, 0, v.Z).Magnitude
@@ -3747,175 +3266,239 @@ track(player.CharacterAdded:Connect(safe(function()
         end
     end
     if UI.auraToggle then UI.auraToggle.Set(decoOn.goldskin == true, true) end
-end, "decoRespawn", 10)))
+end, "decoRespawn")))
 
---═══ FIN DEL BLOQUE B10 ═══
+--═══ FIN DEL BLOQUE B9 ═══
 --##################################################
---#  B11  •  BOTONES DE DECORACIÓN Y ENTORNO
+--#  B10  •  PÁGINAS Y POBLADO DE FUNCIONES
 --##################################################
-for _, e in ipairs(DECO) do
-    local api
-    api = createButton(G.deco, e.nombre, e.desc, function(v)
+local FunctionPage = addTab("Funciones")
+local ListPage = addTab("Lista")
+local SelPage = addTab("Seleccionados")
+local DecoPage = addTab("Decoración")
+local SettingsPage = addTab("Configuración")
+layoutTabs()
+
+createSection(FunctionPage, "Jugadores")
+do
+    local grid = createGrid(FunctionPage)
+
+    UI.espToggle = createButton(grid, "ESP Player", "Rojo, 8 cercanos a 150", function(v)
+        S.esp = v
         if v then
-            ponerDeco(e.id)
-            if not decoOn[e.id] then api.Set(false, true) end
+            for _, plr in ipairs(Players:GetPlayers()) do pcall(applyESP, plr) end
         else
-            quitarDeco(e.id)
+            clearESP()
+        end
+    end)
+
+    UI.botToggle = createButton(grid, "I'm bot", "El más cercano a 60", function(v)
+        setBot(v)
+    end)
+
+    UI.hideToggle = createButton(grid, "Ocultar nombres", "400 studs a la redonda", function(v)
+        S.hideNames = v
+        if not v then restaurarNombres() end
+        notify(v and "Nombres ocultos a 400" or "Nombres visibles")
+    end)
+end
+
+createSection(FunctionPage, "Cámara y Noclip")
+do
+    local grid = createGrid(FunctionPage)
+
+    UI.noclipToggle = createButton(grid, "Noclip", "Atraviesa paredes", function(v)
+        setNoclip(v)
+    end)
+
+    createButton(grid, "TP a seleccionados", "Sigue al primero de la lista", function()
+        tpSeleccionados()
+    end)
+
+    createButton(grid, "Parar TP", "Corta el teletransporte", function()
+        if S.tp then stopTP() else notify("TP inactivo") end
+    end)
+end
+
+createSection(FunctionPage, "Movimiento")
+do
+    local grid = createGrid(FunctionPage)
+
+    UI.flyToggle = createButton(grid, "Vuelo", "Pads SUBIR/BAJAR a la derecha", function(v)
+        setFly(v)
+        notify(v and "Vuelo activado" or "Vuelo apagado")
+    end)
+
+    UI.jumpToggle = createButton(grid, "Impulso de salto",
+        "Brinca " .. CONFIG.JUMP_HEIGHT .. " studs", function(v)
+            setJump(v)
+            notify(v and "Impulso activado" or "Impulso apagado")
+        end)
+
+    UI.infJumpToggle = createButton(grid, "Salto infinito", "Salta sin parar", function(v)
+        S.infJump = v
+    end)
+end
+
+createSection(DecoPage, "Avatar")
+do
+    local grid = createGrid(DecoPage)
+
+    for _, e in ipairs(DECO) do
+        local api
+        api = createButton(grid, e.nombre, e.desc, function(v)
+            if v then
+                ponerDeco(e.id)
+                if not decoOn[e.id] then api.Set(false, true) end
+            else
+                quitarDeco(e.id)
+            end
+            if UI.auraToggle then
+                UI.auraToggle.Set(decoOn[e.id] == true, true)
+            end
+        end)
+        decoBotones[e.id] = api
+        UI.auraToggle = api
+    end
+end
+
+createSection(DecoPage, "Todo")
+do
+    local grid = createGrid(DecoPage)
+
+    createButton(grid, "Quitar todo", "Apaga la decoración", function()
+        quitarTodasDecos()
+        notify("Decoración quitada")
+    end)
+
+    createButton(grid, "Reaplicar", "Vuelve a poner lo prendido", function()
+        local prendidas = {}
+        for id in pairs(decoOn) do prendidas[#prendidas + 1] = id end
+        quitarTodasDecos()
+        task.wait(0.1)
+        for _, id in ipairs(prendidas) do
+            ponerDeco(id)
+            if decoOn[id] and decoBotones[id] then
+                decoBotones[id].Set(true, true)
+            end
         end
         if UI.auraToggle then
-            UI.auraToggle.Set(decoOn[e.id] == true, true)
+            UI.auraToggle.Set(decoOn.goldskin == true, true)
         end
     end)
-    decoBotones[e.id] = api
-    UI.auraToggle = api
 end
 
-createButton(G.decoTodo, "Quitar todo", "Apaga la decoración", function()
-    quitarTodasDecos()
-    notify("Decoración quitada")
-end)
-
-createButton(G.decoTodo, "Reaplicar", "Vuelve a poner lo prendido", function()
-    local prendidas = {}
-    for id in pairs(decoOn) do prendidas[#prendidas + 1] = id end
-    quitarTodasDecos()
-    task.wait(0.1)
-    for _, id in ipairs(prendidas) do
-        ponerDeco(id)
-        if decoOn[id] and decoBotones[id] then
-            decoBotones[id].Set(true, true)
-        end
-    end
-    if UI.auraToggle then
-        UI.auraToggle.Set(decoOn.goldskin == true, true)
-    end
-end)
-
-UI.nocheToggle = createButton(G.entorno, "Cielo nocturno", "Noche con estrellas",
-    function(v)
-        setNoche(v)
-        notify(v and "Cielo nocturno" or "Cielo normal")
-    end)
-
-UI.rosaToggle = createButton(G.entorno, "Cielo rosa", "Atardecer rosado",
-    function(v)
-        setRosa(v)
-        notify(v and "Cielo rosa" or "Cielo normal")
-    end)
-
-UI.neonToggle = createButton(G.entorno, "Neón propio", "Luz que te alumbra", function(v)
-    setNeon(v)
-end)
-
-UI.glowToggle = createButton(G.entorno, "Brillo propio", "Contorno en ti", function(v)
-    setGlow(v)
-end)
-
-UI.goldToggle = createButton(G.entorno, "Luz dorada", "Foco cálido rango 22", function(v)
-    setGold(v)
-end)
-
-UI.wallsToggle = createButton(G.entorno, "Paredes claras",
-    "Claras hasta " .. CONFIG.STRUCT_LIMIT .. " estructuras", function(v)
-        setWalls(v)
-        notify(v and "Paredes transparentes" or "Paredes normales")
-    end)
-
-setAura = function(on)
-    alternarDeco("goldskin", on)
-end
-
---═══ FIN DEL BLOQUE B11 ═══
-
---##################################################
---#  B11b  •  BOTONES DE FUNCIONES
---##################################################
-UI.espToggle = createButton(G.jugadores, "ESP Player", "Rojo, 8 cercanos a 150", function(v)
-    S.esp = v
-    if v then
-        for _, plr in ipairs(Players:GetPlayers()) do pcall(applyESP, plr) end
-    else
-        clearESP()
-    end
-end)
-
-UI.botToggle = createButton(G.jugadores, "I'm bot", "El más cercano a 60", function(v)
-    setBot(v)
-end)
-
-UI.hideToggle = createButton(G.jugadores, "Ocultar nombres", "400 studs a la redonda", function(v)
-    S.hideNames = v
-    if not v then restaurarNombres() end
-    notify(v and "Nombres ocultos a 400" or "Nombres visibles")
-end)
-
-UI.noclipToggle = createButton(G.camara, "Noclip", "Atraviesa paredes", function(v)
-    setNoclip(v)
-end)
-
-createButton(G.camara, "TP a seleccionados", "Sigue al primero de la lista", function()
-    tpSeleccionados()
-end)
-
-createButton(G.camara, "Parar TP", "Corta el teletransporte", function()
-    if S.tp then stopTP() else notify("TP inactivo") end
-end)
-
-UI.flyToggle = createButton(G.movimiento, "Vuelo", "Pads SUBIR/BAJAR a la derecha", function(v)
-    setFly(v)
-    notify(v and "Vuelo activado" or "Vuelo apagado")
-end)
-
-UI.jumpToggle = createButton(G.movimiento, "Impulso de salto", "Brinca " .. CONFIG.JUMP_HEIGHT .. " studs",
-    function(v)
-        setJump(v)
-        notify(v and "Impulso activado" or "Impulso apagado")
-    end)
-
-UI.infJumpToggle = createButton(G.movimiento, "Salto infinito", "Salta sin parar", function(v)
-    S.infJump = v
-end)
-
---═══ FIN DEL BLOQUE B11b ═══
-
---##################################################
---#  B11c  •  BOTONES DE CONFIGURACIÓN
---##################################################
-createSlider(G.estilo, "Tamaño del menú", 0.6, 1.2, 1,
-    function(v) return string.format("%d%%", math.floor(v * 100 + 0.5)) end,
-    function(v)
-        UI.size = math.clamp(v, 0.6, 1.2)
-        aplicarEscala()
-    end)
-
+createSection(DecoPage, "Entorno")
 do
-    local cam0 = getCamera()
-    local fov0 = math.clamp((cam0 and cam0.FieldOfView) or 70, 40, 120)
-    createSlider(G.vista, "Campo de visión", 40, 120, fov0,
-        function(v) return tostring(math.floor(v + 0.5)) end,
+    local grid = createGrid(DecoPage)
+
+    UI.nocheToggle = createButton(grid, "Cielo nocturno", "Noche con estrellas",
         function(v)
-            local c = getCamera()
-            if c then pcall(function() c.FieldOfView = math.clamp(v, 40, 120) end) end
+            setNoche(v)
+            notify(v and "Cielo nocturno" or "Cielo normal")
+        end)
+
+    UI.rosaToggle = createButton(grid, "Cielo rosa", "Atardecer rosado",
+        function(v)
+            setRosa(v)
+            notify(v and "Cielo rosa" or "Cielo normal")
+        end)
+
+    UI.neonToggle = createButton(grid, "Neón propio", "Luz roja que te alumbra", function(v)
+        setNeon(v)
+    end)
+
+    UI.glowToggle = createButton(grid, "Brillo propio", "Contorno rojo en ti", function(v)
+        setGlow(v)
+    end)
+
+    UI.goldToggle = createButton(grid, "Luz dorada", "Foco cálido rango 22", function(v)
+        setGold(v)
+    end)
+
+    UI.wallsToggle = createButton(grid, "Paredes claras",
+        "Claras hasta " .. CONFIG.STRUCT_LIMIT .. " estructuras", function(v)
+            setWalls(v)
+            notify(v and "Paredes transparentes" or "Paredes normales")
         end)
 end
 
-UI.boostToggle = createButton(G.rendimiento, "FPS Boost", "Quita lag y detalles", function(v)
-    setFpsBoost(v)
-    notify(v and "FPS Boost activado" or "FPS Boost desactivado")
+--═══ FIN DEL BLOQUE B10 ═══
+
+--##################################################
+--#  B10b  •  CONFIGURACIÓN
+--##################################################
+createSection(SettingsPage, "Estilo")
+
+createSlider(SettingsPage, "Tamaño del menú", 0.6, 1.2, 1,
+    function(v) return string.format("%d%%", math.floor(v * 100 + 0.5)) end,
+    function(v)
+        UI.size = v
+        if UI.open then MenuScale.Scale = v end
+    end)
+
+createSlider(SettingsPage, "Transparencia", 0, 0.85, MENU_T,
+    function(v) return string.format("%d%%", math.floor(v * 100 + 0.5)) end,
+    setMenuTransparency)
+
+createColorPicker(SettingsPage)
+
+createSection(SettingsPage, "Botones + y -")
+
+createSwatches(SettingsPage, "Color del botón +", {
+    { "Verde", Color3.fromRGB(60, 220, 120) }, { "Cian", Color3.fromRGB(0, 220, 255) },
+    { "Amarillo", Color3.fromRGB(255, 210, 40) }, { "Rosa", Color3.fromRGB(255, 90, 170) },
+    { "Morado", Color3.fromRGB(160, 90, 255) }, { "Blanco", Color3.fromRGB(225, 232, 245) },
+}, 1, "plus", function(col)
+    C.Plus = col
+    recolorMini("plus")
 end)
 
-createButton(G.rendimiento, "Animaciones", "Apágalas si hay lag", function(v)
-    UI.anim = v
-    if not v and titleShine then pcall(function() titleShine:Pause() end) end
-    if UI.setRingPulse then UI.setRingPulse(v) end
-end).Set(true, true)
+createSwatches(SettingsPage, "Color del botón -", {
+    { "Rojo", Color3.fromRGB(255, 60, 80) }, { "Naranja", Color3.fromRGB(255, 140, 30) },
+    { "Rosa", Color3.fromRGB(255, 90, 170) }, { "Morado", Color3.fromRGB(160, 90, 255) },
+    { "Gris", Color3.fromRGB(130, 140, 160) }, { "Blanco", Color3.fromRGB(225, 232, 245) },
+}, 1, "minus", function(col)
+    C.Minus = col
+    recolorMini("minus")
+end)
 
-createButton(G.rendimiento, "Modo seguro (auto)", "FPS Boost si bajas de 24 FPS",
-    function(v)
-        UI.autoLow = v
-        UI.lowApplied = false
-        notify(v and "Modo seguro activado" or "Modo seguro apagado")
+createSection(SettingsPage, "Vista")
+
+do
+    local cam0 = getCamera()
+    local fov0 = math.clamp(cam0 and cam0.FieldOfView or 70, 40, 120)
+    createSlider(SettingsPage, "Campo de visión", 40, 120, fov0,
+        function(v) return tostring(math.floor(v + 0.5)) end,
+        function(v)
+            local c = getCamera()
+            if c then c.FieldOfView = v end
+        end)
+end
+
+createSection(SettingsPage, "Opciones")
+do
+    local grid = createGrid(SettingsPage)
+
+    UI.boostToggle = createButton(grid, "FPS Boost", "Quita lag y detalles", function(v)
+        setFpsBoost(v)
+        UI.setStatus(v and "FPS Boost activado" or "FPS Boost desactivado")
+        notify(v and "FPS Boost activado" or "FPS Boost desactivado")
     end)
+
+    createButton(grid, "Animaciones", "Apágalas si hay lag", function(v)
+        UI.anim = v
+        if not v and shineTween then pcall(function() shineTween:Pause() end) end
+        if UI.setRingPulse then UI.setRingPulse(v) end
+    end).Set(true, true)
+
+    createButton(grid, "Modo seguro (auto)", "FPS Boost si bajas de 24 FPS",
+        function(v)
+            UI.autoLow = v
+            UI.lowApplied = false
+            notify(v and "Modo seguro activado" or "Modo seguro apagado")
+        end)
+end
 
 repararSistema = function()
     pcall(releaseCamera)
@@ -3937,7 +3520,6 @@ repararSistema = function()
     pcall(function() setNoche(false, true) end)
     pcall(function() setRosa(false, true) end)
     pcall(quitarTodasDecos)
-    pcall(animStop)
 
     if UI.showCamStop then pcall(UI.showCamStop, false) end
     if UI.showFijoStop then pcall(UI.showFijoStop, false) end
@@ -3956,52 +3538,56 @@ repararSistema = function()
     if UI.auraToggle then UI.auraToggle.Set(false, true) end
 
     UI.closing = false
-    colgar(Screen)
     Main.Parent = Screen
     Main.Position = HOME
     Main.Visible = true
     UI.open = true
-    ajustarEscala()
-    aplicarEscala()
     notify("Sistema reparado")
 end
 
 reiniciarInterfaz = function()
     UI.closing = false
-    colgar(Screen)
     Main.Parent = Screen
     Main.Position = HOME
     Main.Visible = true
     UI.open = true
-    ajustarEscala()
-    aplicarEscala()
     notify("Ventana recolocada")
 end
 
-createButton(G.reparar, "Reparar sistema", "Reinicia cámara y estados", repararSistema)
-createButton(G.reparar, "Reiniciar interfaz", "Vuelve la ventana al centro", reiniciarInterfaz)
+createSection(SettingsPage, "Reparar")
+do
+    local grid = createGrid(SettingsPage)
+    createButton(grid, "Reparar sistema", "Reinicia cámara y estados", repararSistema)
+    createButton(grid, "Reiniciar interfaz", "Vuelve la ventana al centro", reiniciarInterfaz)
+end
 
-createButton(G.discord, "Copiar enlace", "discord.gg/ykHwgmQnD", function()
-    pcall(function() setclipboard(CONFIG.DISCORD) end)
-    notify("Enlace copiado")
-end)
-
-UI.tagToggle = createButton(G.discord, "Etiqueta en la cabeza", "Cartel rojo animado",
-    function(v)
-        S.tag = v
-        if v then
-            pcall(aplicarTag)
-            notify("Etiqueta visible")
-        else
-            pcall(quitarTag)
-            notify("Etiqueta oculta")
-        end
+createSection(SettingsPage, "Discord")
+do
+    local grid = createGrid(SettingsPage)
+    createButton(grid, "Copiar enlace", "discord.gg/ykHwgmQnD", function()
+        pcall(function() setclipboard(CONFIG.DISCORD) end)
+        notify("Enlace copiado")
     end)
-UI.tagToggle.Set(true, true)
 
---═══ FIN DEL BLOQUE B11c ═══
+    UI.tagToggle = createButton(grid, "Etiqueta en la cabeza", "Cartel rojo animado",
+        function(v)
+            S.tag = v
+            if v then
+                pcall(aplicarTag)
+                notify("Etiqueta visible")
+            else
+                pcall(quitarTag)
+                notify("Etiqueta oculta")
+            end
+        end)
+    UI.tagToggle.Set(true, true)
+end
+
+showPage("Funciones")
+
+--═══ FIN DEL BLOQUE B10b ═══
 --##################################################
---#  B12  •  VUELO ANIMADO (ScriptBlox)
+--#  B11  •  VUELO ANIMADO (ScriptBlox)
 --##################################################
 local PISTAS = {
     idle     = { id = 110863385954626, vel = 1.0 },
@@ -4021,8 +3607,6 @@ local flyActual = nil
 local reconstruyendo = false
 local tilt = CFrame.new()
 
-local alDespegar
-
 local function precargarPistas(hum)
     for _, pista in pairs(flyTracks) do
         pcall(function() pista:Stop(0) end)
@@ -4040,9 +3624,6 @@ local function precargarPistas(hum)
         if ok and pista then
             pista.Priority = Enum.AnimationPriority.Movement
             flyTracks[nombre] = pista
-        else
-            warn("[DestroyaHub] B12 / pista no cargada: "
-                .. nombre .. " (" .. datos.id .. ")")
         end
         pcall(function() anim:Destroy() end)
     end
@@ -4115,7 +3696,6 @@ setFly = function(on)
             precargarPistas(hum)
             crearCuerpos(root, hum)
             tocarPista("idle", 0.15)
-            if alDespegar then pcall(alDespegar) end
         end)
     else
         pcall(function()
@@ -4230,19 +3810,19 @@ track(player.CharacterAdded:Connect(safe(function()
     S.fly = false
     if UI.flyToggle then UI.flyToggle.Set(false, true) end
     notify("Vuelo perdido: sin personaje")
-end, "flyRespawn", 12)))
+end, "flyRespawn")))
 
---═══ FIN DEL BLOQUE B12 ═══
+--═══ FIN DEL BLOQUE B11 ═══
+
 --##################################################
---#  B13  •  FLOTANTES
+--#  B11b  •  BOTÓN DEL MENÚ (Free)
 --##################################################
 local Toggle = Instance.new("TextButton")
 Toggle.Name = "MenuButton"
-Toggle.AnchorPoint = Vector2.new(0, 0.5)
 Toggle.Size = UDim2.fromOffset(48, 48)
 Toggle.Position = UDim2.new(0, 14, 0.5, -24)
 Toggle.BackgroundColor3 = Color3.fromRGB(14, 40, 50)
-Toggle.BackgroundTransparency = 0.2
+Toggle.BackgroundTransparency = 0.25
 Toggle.Text = ""
 Toggle.AutoButtonColor = false
 Toggle.ZIndex = 10
@@ -4250,140 +3830,145 @@ Toggle.Parent = Screen
 corner(Toggle, 14)
 squish(Toggle, 0.9)
 
-ponerImagenFondo(Toggle, CONFIG.IMAGEN_BOTON, 0.15, 14, 10)
-
-local ToggleTxt = plain(Toggle, "DH", 17, F.title, Color3.fromRGB(235, 252, 255),
-    UDim2.fromScale(0, 0), UDim2.fromScale(1, 1), Enum.TextXAlignment.Center)
-ToggleTxt.ZIndex = 11
-local ToggleTxtStroke = Instance.new("UIStroke")
-ToggleTxtStroke.Color = Color3.new(0, 0, 0)
-ToggleTxtStroke.Thickness = 2
-ToggleTxtStroke.Transparency = 0.2
-ToggleTxtStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
-ToggleTxtStroke.Parent = ToggleTxt
-
 local ring = Instance.new("UIStroke")
 ring.Color = GLOW
 ring.Thickness = 2.2
 ring.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 ring.Parent = Toggle
+TweenService:Create(ring, TweenInfo.new(1.1, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true),
+    { Transparency = 0.55 }):Play()
 
-local ringPulse
+local glyph = Instance.new("Frame")
+glyph.AnchorPoint = Vector2.new(0.5, 0.5)
+glyph.Position = UDim2.fromScale(0.5, 0.5)
+glyph.Size = UDim2.fromOffset(18, 18)
+glyph.BackgroundTransparency = 1
+glyph.ZIndex = 11
+glyph.Parent = Toggle
 
-UI.setRingPulse = function(on)
-    if on and not ringPulse and ring.Parent then
-        ringPulse = TweenService:Create(
-            ring,
-            TweenInfo.new(1.1, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true),
-            { Transparency = 0.55 }
-        )
-        ringPulse:Play()
-    elseif not on and ringPulse then
-        pcall(function() ringPulse:Cancel() end)
-        ringPulse = nil
-        if ring.Parent then ring.Transparency = 0 end
-    end
-end
-UI.setRingPulse(true)
-
-local FloatCol = Instance.new("Frame")
-FloatCol.AnchorPoint = Vector2.new(0, 0)
-FloatCol.Position = UDim2.new(0, 14, 0.5, 34)
-FloatCol.Size = UDim2.fromOffset(120, 0)
-FloatCol.AutomaticSize = Enum.AutomaticSize.Y
-FloatCol.BackgroundTransparency = 1
-FloatCol.ZIndex = 10
-FloatCol.Parent = Screen
-
-local fLayout = Instance.new("UIListLayout")
-fLayout.Padding = UDim.new(0, 8)
-fLayout.SortOrder = Enum.SortOrder.LayoutOrder
-fLayout.Parent = FloatCol
-
-local UpBtn, DownBtn
-
-local function acomodarFlotantes()
-    local cam = getCamera()
-    local ancho = cam and cam.ViewportSize.X or 1280
-    if ancho < 720 then
-        Toggle.AnchorPoint = Vector2.new(0.5, 1)
-        Toggle.Position = UDim2.new(0.5, 0, 1, -18)
-        FloatCol.Position = UDim2.new(1, -134, 0.5, 34)
-        if UpBtn then UpBtn.Position = UDim2.new(0, 14, 1, -142) end
-        if DownBtn then DownBtn.Position = UDim2.new(0, 14, 1, -82) end
-    else
-        Toggle.AnchorPoint = Vector2.new(0, 0.5)
-        Toggle.Position = UDim2.new(0, 14, 0.5, -24)
-        FloatCol.Position = UDim2.new(0, 14, 0.5, 34)
-        if UpBtn then UpBtn.Position = UDim2.new(1, -74, 0.5, -88) end
-        if DownBtn then DownBtn.Position = UDim2.new(1, -74, 0.5, 24) end
-    end
-end
-
-local tweenGiro
-
-local function girar()
-    if not Toggle.Parent then return end
-    if tweenGiro then pcall(function() tweenGiro:Cancel() end) end
-    Toggle.Rotation = 0
-    tweenGiro = tween(Toggle, { Rotation = 360 }, 0.55, Enum.EasingStyle.Quad)
-    task.delay(0.58, function()
-        if Toggle.Parent then Toggle.Rotation = 0 end
-    end)
+for i = -1, 1 do
+    local f = Instance.new("Frame")
+    f.AnchorPoint = Vector2.new(0.5, 0.5)
+    f.Position = UDim2.fromOffset(9, 9 + i * 5)
+    f.Size = UDim2.fromOffset(14, 2)
+    f.BackgroundColor3 = Color3.fromRGB(235, 252, 255)
+    f.BorderSizePixel = 0
+    f.ZIndex = 11
+    f.Parent = glyph
+    corner(f, 1)
 end
 
 local function setOpen(v)
     if v == UI.open then return end
     UI.open = v
-    Main.Visible = v
+    glyph.Rotation = 0
+    tween(glyph, { Rotation = 180 }, 0.35, Enum.EasingStyle.Back)
     if v then
         Main.Position = HOME
-        ajustarEscala()
-        aplicarEscala()
+        MenuScale.Scale = UI.size * 0.8
+        Main.Visible = true
+        tween(MenuScale, { Scale = UI.size }, 0.32, Enum.EasingStyle.Back)
+    else
+        tween(MenuScale, { Scale = UI.size * 0.8 }, 0.16)
+        task.delay(0.18, function()
+            if not UI.open then Main.Visible = false end
+        end)
     end
 end
 
-Toggle.Activated:Connect(safe(function()
-    girar()
-    setOpen(not UI.open)
-end, "toggle", 13))
+Toggle.Activated:Connect(function() setOpen(not UI.open) end)
+HideBtn.Activated:Connect(function() setOpen(false) end)
 
-HideBtn.Activated:Connect(safe(function() setOpen(false) end, "hide", 13))
+--═══ FIN DEL BLOQUE B11b ═══
+--##################################################
+--#  B12  •  FLOTANTE X LOCK (Free)
+--##################################################
+local function floatButton(y, label, tint1, tint2, lineColor)
+    local b = Instance.new("TextButton")
+    b.Size = UDim2.fromOffset(120, 42)
+    b.Position = UDim2.new(0, 14, 0.5, y)
+    b.BackgroundColor3 = Color3.new(1, 1, 1)
+    b.BackgroundTransparency = 0.45
+    b.Text = ""
+    b.AutoButtonColor = false
+    b.Visible = false
+    b.ZIndex = 10
+    b.Parent = Screen
+    corner(b, 13)
 
-local CamStop = Instance.new("TextButton")
-CamStop.LayoutOrder = 1
-CamStop.Size = UDim2.fromOffset(118, 40)
-CamStop.BackgroundColor3 = Color3.new(1, 1, 1)
-CamStop.BackgroundTransparency = 0.45
-CamStop.Text = ""
-CamStop.AutoButtonColor = false
-CamStop.Visible = false
-CamStop.ZIndex = 10
-CamStop.Parent = FloatCol
-corner(CamStop, 13)
+    local g = Instance.new("UIGradient")
+    g.Color = ColorSequence.new(tint1, tint2)
+    g.Rotation = 90
+    g.Parent = b
 
-local camGrad = Instance.new("UIGradient")
-camGrad.Color = ColorSequence.new(Color3.fromRGB(30, 110, 135), Color3.fromRGB(8, 30, 40))
-camGrad.Rotation = 90
-camGrad.Parent = CamStop
+    local sc = Instance.new("UIScale")
+    sc.Scale = 0
+    sc.Parent = b
 
-local StopScale = Instance.new("UIScale")
-StopScale.Scale = 0
-StopScale.Parent = CamStop
+    local st = Instance.new("UIStroke")
+    st.Color = lineColor
+    st.Thickness = 2
+    st.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+    st.Parent = b
 
-local l1 = plain(CamStop, "DESACTIVAR", 13, F.head, C.White,
-    UDim2.fromOffset(40, 5), UDim2.fromOffset(74, 16))
-l1.ZIndex = 11
+    local box = Instance.new("Frame")
+    box.Position = UDim2.fromOffset(8, 9)
+    box.Size = UDim2.fromOffset(24, 24)
+    box.BackgroundColor3 = lineColor
+    box.BackgroundTransparency = 0.25
+    box.BorderSizePixel = 0
+    box.ZIndex = 11
+    box.Parent = b
+    corner(box, 12)
+    for _, rot in ipairs({ 45, -45 }) do
+        local f = Instance.new("Frame")
+        f.AnchorPoint = Vector2.new(0.5, 0.5)
+        f.Position = UDim2.fromScale(0.5, 0.5)
+        f.Size = UDim2.fromOffset(12, 2)
+        f.Rotation = rot
+        f.BackgroundColor3 = Color3.fromRGB(240, 253, 255)
+        f.BorderSizePixel = 0
+        f.ZIndex = 12
+        f.Parent = box
+        corner(f, 1)
+    end
 
-local l2 = plain(CamStop, "I'M BOT", 9, F.section, Color3.fromRGB(200, 245, 255),
-    UDim2.fromOffset(40, 22), UDim2.fromOffset(74, 12))
-l2.ZIndex = 11
+    local l1 = plain(b, "DESACTIVAR", 14, F.head, C.White, UDim2.fromOffset(40, 6), UDim2.fromOffset(76, 17))
+    l1.ZIndex = 11
+    local l2 = plain(b, label, 9, F.section, Color3.fromRGB(200, 245, 255), UDim2.fromOffset(40, 24), UDim2.fromOffset(76, 12))
+    l2.ZIndex = 11
+
+    b.InputBegan:Connect(function(i)
+        if isPointer(i) then tween(sc, { Scale = 0.9 }, 0.08) end
+    end)
+    b.InputEnded:Connect(function(i)
+        if isPointer(i) then tween(sc, { Scale = 1 }, 0.2, Enum.EasingStyle.Back) end
+    end)
+
+    return b, sc, st
+end
+
+local CamStop, StopScale, StopStroke = floatButton(34, "I'M BOT",
+    Color3.fromRGB(30, 110, 135), Color3.fromRGB(8, 30, 40), GLOW)
+
+local stopPulse
 
 UI.showCamStop = function(v)
     if v then
         CamStop.Visible = true
         tween(StopScale, { Scale = 1 }, 0.32, Enum.EasingStyle.Back)
+        if not stopPulse then
+            stopPulse = TweenService:Create(StopStroke,
+                TweenInfo.new(0.7, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true),
+                { Transparency = 0.7 })
+            stopPulse:Play()
+        end
     else
+        if stopPulse then
+            stopPulse:Cancel()
+            stopPulse = nil
+            StopStroke.Transparency = 0
+        end
         tween(StopScale, { Scale = 0 }, 0.18)
         task.delay(0.2, function()
             if not S.bot and not S.fijado then CamStop.Visible = false end
@@ -4395,27 +3980,12 @@ CamStop.Activated:Connect(safe(function()
     setBot(false)
     if S.fijado then soltarFijo() end
     notify("Cámara desactivada")
-end, "camstop", 13))
+end, "camstop"))
 
-local FijoStop = Instance.new("TextButton")
-FijoStop.LayoutOrder = 2
-FijoStop.Size = UDim2.fromOffset(118, 32)
-FijoStop.BackgroundColor3 = Color3.fromRGB(40, 20, 26)
-FijoStop.BackgroundTransparency = 0.25
-FijoStop.Text = "DEJAR FIJO"
-FijoStop.TextColor3 = C.Rojo
-FijoStop.Font = F.section
-FijoStop.TextSize = 10
-FijoStop.AutoButtonColor = false
-FijoStop.Visible = false
-FijoStop.ZIndex = 10
-FijoStop.Parent = FloatCol
-corner(FijoStop, 11)
-squish(FijoStop, 0.92)
-
-local FijoScale = Instance.new("UIScale")
-FijoScale.Scale = 0
-FijoScale.Parent = FijoStop
+local FijoStop, FijoScale = floatButton(84, "DEJAR FIJO",
+    Color3.fromRGB(70, 24, 30), Color3.fromRGB(26, 8, 12), Color3.fromRGB(255, 120, 130))
+FijoStop.Size = UDim2.fromOffset(120, 34)
+FijoStop.Text = ""
 
 UI.showFijoStop = function(v)
     if v then
@@ -4429,48 +3999,14 @@ UI.showFijoStop = function(v)
     end
 end
 
-FijoStop.Activated:Connect(safe(function() soltarFijo() end, "fijostop", 13))
+FijoStop.Activated:Connect(safe(function() soltarFijo() end, "fijostop"))
 
-local FpsText = plain(Screen, "FPS --", 36, F.head, Color3.new(1, 1, 1),
-    UDim2.new(0.5, -90, 0, 4), UDim2.fromOffset(180, 52), Enum.TextXAlignment.Center)
-FpsText.ZIndex = 10
+--═══ FIN DEL BLOQUE B12 ═══
 
-local FpsStroke = Instance.new("UIStroke")
-FpsStroke.Color = Color3.new(0, 0, 0)
-FpsStroke.Thickness = 2.4
-FpsStroke.Transparency = 0.05
-FpsStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
-FpsStroke.Parent = FpsText
-
-local FpsGrad = Instance.new("UIGradient")
-FpsGrad.Color = ColorSequence.new({
-    ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 0, 60)),
-    ColorSequenceKeypoint.new(0.2, Color3.fromRGB(255, 200, 0)),
-    ColorSequenceKeypoint.new(0.4, Color3.fromRGB(0, 255, 90)),
-    ColorSequenceKeypoint.new(0.6, Color3.fromRGB(0, 230, 255)),
-    ColorSequenceKeypoint.new(0.8, Color3.fromRGB(120, 60, 255)),
-    ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 0, 200)),
-})
-FpsGrad.Offset = Vector2.new(-0.5, 0)
-FpsGrad.Parent = FpsText
-
-TweenService:Create(FpsGrad,
-    TweenInfo.new(2, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true),
-    { Offset = Vector2.new(0.5, 0) }):Play()
-
-FpsText.InputBegan:Connect(safe(function(input)
-    if not isPointer(input) then return end
-    local startPos, startMouse = FpsText.Position, input.Position
-    beginDrag(input, function(i)
-        local d = i.Position - startMouse
-        FpsText.Position = UDim2.new(
-            startPos.X.Scale, startPos.X.Offset + d.X,
-            startPos.Y.Scale, startPos.Y.Offset + d.Y
-        )
-    end)
-end, "fpsDrag", 13))
-
-UpBtn = Instance.new("TextButton")
+--##################################################
+--#  B12b  •  PADS DE VUELO
+--##################################################
+local UpBtn = Instance.new("TextButton")
 UpBtn.Size = UDim2.fromOffset(54, 54)
 UpBtn.Position = UDim2.new(1, -74, 0.5, -88)
 UpBtn.BackgroundColor3 = Color3.fromRGB(16, 46, 58)
@@ -4485,7 +4021,7 @@ UpBtn.ZIndex = 10
 UpBtn.Parent = Screen
 corner(UpBtn, 27)
 
-DownBtn = UpBtn:Clone()
+local DownBtn = UpBtn:Clone()
 DownBtn.Position = UDim2.new(1, -74, 0.5, 24)
 DownBtn.Text = "▼"
 DownBtn.Parent = Screen
@@ -4507,26 +4043,74 @@ for _, par in ipairs({ { UpBtn, UpScale, true }, { DownBtn, DownScale, false } }
     local b, esc, arriba = par[1], par[2], par[3]
     b.InputBegan:Connect(safe(function(i)
         if isPointer(i) then padPulsar(esc, arriba, true) end
-    end, "pad", 13))
+    end, "pad"))
     b.InputEnded:Connect(safe(function(i)
         if isPointer(i) then padPulsar(esc, arriba, false) end
-    end, "pad", 13))
+    end, "pad"))
     b.MouseLeave:Connect(safe(function()
         padPulsar(esc, arriba, false)
-    end, "pad", 13))
+    end, "pad"))
 end
 
---═══ FIN DEL BLOQUE B13 ═══
+--═══ FIN DEL BLOQUE B12b ═══
+
 --##################################################
---#  B14  •  MOTOR
+--#  B12c  •  FPS
+--##################################################
+local FpsText = Instance.new("TextButton")
+FpsText.Name = "FpsText"
+FpsText.Size = UDim2.fromOffset(180, 52)
+FpsText.Position = UDim2.new(0.5, -90, 0, 4)
+FpsText.BackgroundTransparency = 1
+FpsText.AutoButtonColor = false
+FpsText.Text = "FPS --"
+FpsText.TextColor3 = Color3.new(1, 1, 1)
+FpsText.TextSize = 36
+FpsText.Font = F.head
+FpsText.ZIndex = 10
+FpsText.Parent = Screen
+
+local FpsStroke = Instance.new("UIStroke")
+FpsStroke.Color = Color3.new(0, 0, 0)
+FpsStroke.Thickness = 2.4
+FpsStroke.Transparency = 0.05
+FpsStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
+FpsStroke.Parent = FpsText
+
+local FpsGrad = Instance.new("UIGradient")
+FpsGrad.Color = ColorSequence.new({
+    ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 0, 60)),
+    ColorSequenceKeypoint.new(0.2, Color3.fromRGB(255, 200, 0)),
+    ColorSequenceKeypoint.new(0.4, Color3.fromRGB(0, 255, 90)),
+    ColorSequenceKeypoint.new(0.6, Color3.fromRGB(0, 230, 255)),
+    ColorSequenceKeypoint.new(0.8, Color3.fromRGB(120, 60, 255)),
+    ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 0, 200)),
+})
+FpsGrad.Offset = Vector2.new(-0.5, 0)
+FpsGrad.Parent = FpsText
+TweenService:Create(FpsGrad, TweenInfo.new(2, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true),
+    { Offset = Vector2.new(0.5, 0) }):Play()
+
+FpsText.InputBegan:Connect(function(input)
+    if isPointer(input) then
+        local startPos, startMouse = FpsText.Position, input.Position
+        beginDrag(input, function(i)
+            local d = i.Position - startMouse
+            FpsText.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + d.X,
+                startPos.Y.Scale, startPos.Y.Offset + d.Y)
+        end)
+    end
+end)
+
+--═══ FIN DEL BLOQUE B12c ═══
+--##################################################
+--#  B13  •  MOTOR
 --##################################################
 local frames, fpsAcc = 0, 0
 local espAcc, tagAcc, hideAcc, decoAcc = 0, 0, 0, 0
 local lastFly = false
 
 track(RunService.Heartbeat:Connect(safe(function(dt)
-    if not alive() then return end
-
     frames += 1
     fpsAcc += dt
     if fpsAcc >= 0.5 then
@@ -4537,7 +4121,7 @@ track(RunService.Heartbeat:Connect(safe(function(dt)
         if UI.autoLow and fps < 24 and not S.boost and not UI.lowApplied then
             UI.lowApplied = true
             pcall(function() setFpsBoost(true) end)
-            if UI.setStatus then UI.setStatus("Modo seguro: FPS Boost automático") end
+            UI.setStatus("Modo seguro: FPS Boost automático")
         elseif UI.autoLow and fps >= 45 then
             UI.lowApplied = false
         end
@@ -4579,9 +4163,7 @@ track(RunService.Heartbeat:Connect(safe(function(dt)
                         notify("Objetivo cambiado a @" .. pick.Name)
                     elseif not pick then
                         S.target = nil
-                        if UI.setStatus then
-                            UI.setStatus("Sin jugadores a " .. CONFIG.BOT_RANGE .. " studs")
-                        end
+                        UI.setStatus("Sin jugadores a " .. CONFIG.BOT_RANGE .. " studs")
                     end
                 end
             end
@@ -4641,12 +4223,12 @@ track(RunService.Heartbeat:Connect(safe(function(dt)
             quitarTag()
         end
     end
-end, "motor", 14)))
+end, "motor")))
 
---═══ FIN DEL BLOQUE B14 ═══
+--═══ FIN DEL BLOQUE B13 ═══
 
 --##################################################
---#  B14b  •  GUARDIA
+--#  B13b  •  GUARDIA
 --##################################################
 task.spawn(function()
     task.wait(3)
@@ -4670,58 +4252,43 @@ task.spawn(function()
     end
 end)
 
-local lastVs
 task.spawn(function()
     while alive() do
         task.wait(1)
-
-        if Screen.Parent == nil then pcall(function() colgar(Screen) end) end
+        if Screen.Parent == nil then pcall(function() Screen.Parent = guiParent end) end
         if Main.Parent == nil then pcall(function() Main.Parent = Screen end) end
         if not UI.closing and UI.open and not Main.Visible then
             pcall(function() Main.Visible = true end)
         end
-
-        local cam = getCamera()
-        local vs = cam and cam.ViewportSize.X or 0
-        if vs ~= lastVs then
-            lastVs = vs
-            ajustarEscala()
-            aplicarEscala()
-            acomodarFlotantes()
-        end
-
         if not CurrentPage and Pages["Funciones"] then
             pcall(function() showPage("Funciones") end)
         end
-
-        if UI.open and titleShine and UI.anim then
+        if UI.open and shineTween and UI.anim then
             pcall(function()
-                if titleShine.PlaybackState ~= Enum.PlaybackState.Playing then
-                    titleShine:Play()
+                if shineTween.PlaybackState ~= Enum.PlaybackState.Playing then
+                    shineTween:Play()
                 end
             end)
-        elseif not UI.open and titleShine then
-            pcall(function() titleShine:Pause() end)
+        elseif not UI.open and shineTween then
+            pcall(function() shineTween:Pause() end)
         end
     end
 end)
 
---═══ FIN DEL BLOQUE B14b ═══
+--═══ FIN DEL BLOQUE B13b ═══
 
 --##################################################
---#  B14c  •  CIERRE
+--#  B13c  •  CIERRE
 --##################################################
 local closing = false
-
 local function destroyHub()
     if closing then return end
     closing = true
     UI.closing = true
     UI.open = false
-    pcall(function() RunService:UnbindFromRenderStep("DestroyaCam") end)
     pcall(function()
         tween(MenuScale, { Scale = 0.5 }, 0.2, Enum.EasingStyle.Back, Enum.EasingDirection.In)
-        tween(Backdrop, { ImageTransparency = 1 }, 0.2)
+        tween(Main, { BackgroundTransparency = 1 }, 0.2)
     end)
     task.delay(0.22, function()
         if Screen.Parent then Screen:Destroy() end
@@ -4744,15 +4311,15 @@ do
                 tween(DestroyBtn, { BackgroundColor3 = Color3.fromRGB(24, 84, 104) }, 0.3)
             end
         end)
-    end, "destruir", 14))
+    end, "destruir"))
 end
 
 Screen.Destroying:Connect(function()
     UI.dead = true
-    S.esp, S.bot, S.tp, S.infJump = false, false, false, false
-    S.fijado, S.target, tpTarget = nil, nil, nil
-    S.noclip, S.fly, S.boost, S.walls = false, false, false, false
-    S.jumpPower, S.hideNames = false, false
+    S.esp, S.infJump = false, false
+    S.fijado, S.target = nil, nil
+    S.noclip, S.walls = false, false
+    S.fly, S.boost = false, false
     S.noche, S.rosa, S.neon, S.glow, S.gold = false, false, false, false, false
     S.tag = false
 
@@ -4769,7 +4336,6 @@ Screen.Destroying:Connect(function()
     pcall(function() setNoche(false, true) end)
     pcall(function() setRosa(false, true) end)
     pcall(quitarTodasDecos)
-    pcall(animStop)
     pcall(quitarTag)
     pcall(clearESP)
     pcall(restaurarNombres)
@@ -4780,30 +4346,20 @@ Screen.Destroying:Connect(function()
     table.clear(conns)
 end)
 
---═══ FIN DEL BLOQUE B14c ═══
+--═══ FIN DEL BLOQUE B13c ═══
 
 --##################################################
---#  B14d  •  ARRANQUE Y VERIFY
+--#  B13d  •  ARRANQUE Y VERIFY
 --##################################################
-if introTween then pcall(function() introTween:Cancel() end) end
 showPage("Funciones")
-ajustarEscala()
-MenuScale.Scale = UI.size * UI.fit
 Main.Visible = true
 Main.Position = HOME
-acomodarFlotantes()
+MenuScale.Scale = UI.size
 UI.refreshLists()
 syncBot()
 
 verify("Screen colgado", function() return Screen.Parent ~= nil end)
 verify("Main en pantalla", function() return Main.Parent == Screen and Main.Visible end)
-verify("Main dentro del viewport", function()
-    local cam = getCamera()
-    local vs = (cam and cam.ViewportSize) or Vector2.new(1280, 720)
-    local esc = UI.size * UI.fit
-    return BASE_W * esc <= vs.X + 2 and BASE_H * esc <= vs.Y + 2
-end)
-verify("Escala viva", function() return MenuScale ~= nil and MenuScale.Parent == Main end)
 verify("Página activa", function() return CurrentPage ~= nil end)
 verify("Pestañas con contenido", function()
     for _, page in pairs(Pages) do
@@ -4817,14 +4373,8 @@ verify("Bot", function() return type(setBot) == "function" end)
 verify("Vuelo", function() return type(setFly) == "function" end)
 verify("Paredes", function() return type(setWalls) == "function" end)
 verify("Decoración", function() return #DECO == 1 end)
-verify("Anim pack", function() return type(animApply) == "function" and #PACKS == 17 end)
-verify("Selector de pack", function() return next(packBtns) ~= nil end)
+verify("Caminata ninja", function() return CONFIG.NINJA_WALK ~= nil end)
 verify("Tag", function() return type(aplicarTag) == "function" end)
-
-task.delay(0.8, function()
-    pcall(ajustarEscala)
-    aplicarEscala()
-end)
 
 notify("Destroya Hub v" .. CONFIG.VERSION .. " cargado")
 
