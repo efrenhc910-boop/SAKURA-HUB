@@ -2,69 +2,338 @@
 --=========================== EDITABLE ================================
 --=====================================================================
 local CONFIG = {
-	titulo        = "SKINS",
-	tituloBoton   = "ID",
-	textoAplicar  = "APLICAR ID",
-	textoQuitar   = "Quitar / avatar original",
-	placeholder   = "pega UserId o link",
+	titulo       = "AURA",
+	textoBoton   = "FX",
+	textoQuitar  = "Quitar todo",
 
-	ancho         = 238,   -- ancho del panel
-	alto          = 430,   -- alto del panel
-	altoBoton     = 27,    -- alto de cada botón de skin
-	altoSeccion   = 16,    -- alto de cada título de sección
+	ancho        = 210,
+	alto         = 380,
+	altoBoton    = 30,
 
-	colorFondo    = Color3.fromRGB(14, 14, 16),
-	colorBoton    = Color3.fromRGB(32, 32, 36),
-	colorTexto    = Color3.fromRGB(235, 235, 235),
-	colorAcento   = Color3.fromRGB(214, 178, 70),
-	colorQuitar   = Color3.fromRGB(120, 30, 30),
-	colorSeccion  = Color3.fromRGB(150, 150, 150),
+	colorFondo   = Color3.fromRGB(14, 14, 16),
+	colorBoton   = Color3.fromRGB(32, 32, 36),
+	colorTexto   = Color3.fromRGB(235, 235, 235),
+	colorOro     = Color3.fromRGB(255, 205, 90),
+	colorBlanco  = Color3.fromRGB(255, 255, 255),
+	colorRojo    = Color3.fromRGB(220, 40, 40),
+	colorMorado  = Color3.fromRGB(170, 90, 255),
 
-	reintentar    = true,  -- re-aplica a los 2.5s por si el servidor lo revierte
+	giroCorona   = 1.2,   -- velocidad de giro de la corona
+	giroHalo     = 1.6,   -- velocidad de giro del halo
+	giroOrbes    = 2.0,   -- velocidad de las orbitas
+	aleteo       = 2.2,   -- velocidad del aleteo
+	amplitud     = 22,    -- grados de aleteo
+
+	rearmar      = true,  -- vuelve a poner todo al respawnear
 }
 
--- Secciones y slots. Puedes agregar, quitar o renombrar libremente.
-local SECCIONES = {
-	{
-		nombre = "FEMENINAS",
-		skins = {
-			{n = "Angel blanco",   id = "80497823"},
-			{n = "Angel cute",     id = "326801"},
-			{n = "Normal rosa",    id = "142541386"},
-			{n = "Gotica alas",    id = "1081908224"},
-			{n = "Gotica",         id = "553763074"},
-		},
-	},
-	{
-		nombre = "MASCULINAS",
-		skins = {
-			{n = "La tuya",        id = "5720930360"},
-			{n = "Anime espada",   id = "724940166"},
-			{n = "Anime",          id = "3416806815"},
-			{n = "Militar cap",    id = "9139905117"},
-			{n = "Casual playera", id = "3494166278"},
-		},
-	},
+local ITEMS = {
+	{"Corona dorada",   "corona"},
+	{"Halo neon",       "halo"},
+	{"Alas de angel",   "alasAngel"},
+	{"Alas de demonio", "alasDemonio"},
+	{"Aura de fragmentos", "fragmentos"},
+	{"Orbes flotantes", "orbes"},
+	{"Brillo y particulas", "brillo"},
 }
-
 --=====================================================================
 --======================== FIN EDITABLE ===============================
 --=====================================================================
 
 local Players = game:GetService("Players")
-local InsertService = game:GetService("InsertService")
-local HttpService = game:GetService("HttpService")
+local RunService = game:GetService("RunService")
 local LP = Players.LocalPlayer
 local UIS = game:GetService("UserInputService")
 
-local ACC = {[8]=true,[41]=true,[42]=true,[43]=true,[44]=true,[45]=true,[46]=true,[47]=true,
-	[65]=true,[66]=true,[67]=true,[72]=true,[76]=true,[77]=true}
+local activos, animDe = {}, {}
+
+---------------------------------------------------------------------
+-- Utilidades
+---------------------------------------------------------------------
+local function parte(size, color, trans, material)
+	local p = Instance.new("Part")
+	p.Size = size
+	p.Color = color
+	p.Material = material or Enum.Material.Neon
+	p.Transparency = trans or 0
+	p.Anchored = false
+	p.CanCollide = false
+	p.CastShadow = false
+	p.Massless = true
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	return p
+end
+
+local function soldar(p, base, c0)
+	local w = Instance.new("Weld")
+	w.Part0 = base
+	w.Part1 = p
+	w.C0 = c0
+	w.Parent = p
+	return w
+end
+
+local function base(char)
+	return char:FindFirstChild("UpperTorso") or char:FindFirstChild("Torso")
+end
+
+local function cabeza(char)
+	return char:FindFirstChild("Head")
+end
+
+local function carpeta(char, nombre)
+	local f = Instance.new("Folder")
+	f.Name = nombre
+	f.Parent = char
+	activos[nombre] = f
+	animDe[nombre] = {}
+	return f
+end
+
+local function registrar(nombre, fn)
+	table.insert(animDe[nombre], fn)
+end
+
+---------------------------------------------------------------------
+-- Constructores
+---------------------------------------------------------------------
+local function buildCorona(char, f)
+	local h = cabeza(char)
+	if not h then return end
+	local anillo = Instance.new("Folder")
+	anillo.Parent = f
+	local n = 12
+	for i = 1, n do
+		local a = (i / n) * math.pi * 2
+		local p = parte(Vector3.new(0.2, 0.3, 0.2), CONFIG.colorOro, 0)
+		p.Parent = anillo
+		local c0 = CFrame.new(math.cos(a) * 1.0, 1.15, math.sin(a) * 1.0)
+		soldar(p, h, c0)
+	end
+	for i = 1, 6 do
+		local a = (i / 6) * math.pi * 2
+		local p = parte(Vector3.new(0.16, 0.7, 0.16), CONFIG.colorOro, 0)
+		p.Parent = anillo
+		soldar(p, h, CFrame.new(math.cos(a) * 1.0, 1.5, math.sin(a) * 1.0))
+	end
+	local w = Instance.new("Weld")
+	w.Part0 = h
+	w.Part1 = anillo:FindFirstChildWhichIsA("BasePart")
+	local giro = 0
+	registrar("Corona dorada", function(dt)
+		giro = giro + dt * CONFIG.giroCorona
+		for _, p in ipairs(anillo:GetChildren()) do
+			if p:IsA("BasePart") then
+				local w2 = p:FindFirstChildOfClass("Weld")
+				if w2 then
+					local off = w2.C0 - w2.C0.Position + w2.C0.Position
+					local pos = w2.C0.Position
+					local nuevo = CFrame.new(pos) * CFrame.Angles(0, giro, 0) * (w2.C0 - CFrame.new(pos))
+					w2.C0 = nuevo
+				end
+			end
+		end
+	end)
+end
+
+local function buildHalo(char, f)
+	local h = cabeza(char)
+	if not h then return end
+	local grupo = Instance.new("Folder")
+	grupo.Parent = f
+	local n = 18
+	for i = 1, n do
+		local a = (i / n) * math.pi * 2
+		local p = parte(Vector3.new(0.18, 0.12, 0.18), CONFIG.colorOro, 0)
+		p.Parent = grupo
+		soldar(p, h, CFrame.new(math.cos(a) * 1.15, 1.25, math.sin(a) * 1.15))
+	end
+	local giro = 0
+	registrar("Halo neon", function(dt)
+		giro = giro + dt * CONFIG.giroHalo
+		for _, p in ipairs(grupo:GetChildren()) do
+			if p:IsA("BasePart") then
+				local w = p:FindFirstChildOfClass("Weld")
+				if w then
+					local pos = w.C0.Position
+					w.C0 = CFrame.new(pos) * CFrame.Angles(0, giro, 0)
+				end
+			end
+		end
+	end)
+end
+
+local function alas(char, f, color, ladoInicial, tamano, material)
+	local t = base(char)
+	if not t then return end
+	for lado = -1, 1, 2 do
+		for i = 1, 4 do
+			local p = parte(Vector3.new(0.2, (0.9 + i * 0.4) * tamano, (1.8 + i * 0.7) * tamano), color, 0.1, material)
+			p.Parent = f
+			local angulo = math.rad(lado * (18 + i * 7))
+			local c0 = CFrame.new(lado * (0.85 + i * 0.45), 0.2 + i * 0.25, 0.9 + i * 0.25)
+				* CFrame.Angles(0, angulo, math.rad(lado * (18 + i * 5)))
+			local w = soldar(p, t, c0)
+			registrar(f.Name, (function(pivote, weld)
+				local fase = lado * (0.6 + i * 0.25)
+				return function()
+					local t2 = os.clock()
+					local extra = math.rad(math.sin(t2 * CONFIG.aleteo + fase) * CONFIG.amplitud)
+					weld.C0 = pivote * CFrame.Angles(0, 0, extra * lado)
+				end
+			end)(c0, w))
+		end
+	end
+	local luz = Instance.new("PointLight")
+	luz.Color = color
+	luz.Range = 12
+	luz.Brightness = 1.5
+	luz.Parent = t
+	f:SetAttribute("Luz", true)
+	luz:SetAttribute("CreadoPor", "aura")
+end
+
+local function buildFragmentos(char, f)
+	local t = base(char)
+	if not t then return end
+	local total = 10
+	local refs = {}
+	for i = 1, total do
+		local p = parte(Vector3.new(0.22, 0.22, 0.55), CONFIG.colorMorado, 0.1)
+		p.Parent = f
+		local w = soldar(p, t, CFrame.new(0, 0, 0))
+		refs[i] = { p = p, w = w, fase = (i / total) * math.pi * 2, alto = (i % 3) * 0.45 - 0.4, radio = 2.1 + (i % 2) * 0.5 }
+	end
+	local giro = 0
+	registrar("Aura de fragmentos", function(dt)
+		giro = giro + dt * CONFIG.giroOrbes
+		for _, r in ipairs(refs) do
+			local a = giro + r.fase
+			r.w.C0 = CFrame.new(math.cos(a) * r.radio, r.alto, math.sin(a) * r.radio)
+				* CFrame.Angles(a * 2, a * 3, 0)
+		end
+	end)
+end
+
+local function buildOrbes(char, f)
+	local t = base(char)
+	if not t then return end
+	local refs = {}
+	for i = 1, 4 do
+		local p = parte(Vector3.new(0.4, 0.4, 0.4), CONFIG.colorBlanco, 0)
+		p.Shape = Enum.PartType.Ball
+		p.Parent = f
+		local w = soldar(p, t, CFrame.new(0, 0, 0))
+		refs[i] = { w = w, fase = (i / 4) * math.pi * 2 }
+	end
+	local giro = 0
+	registrar("Orbes flotantes", function(dt)
+		giro = giro + dt * CONFIG.giroOrbes * 0.8
+		for i, r in ipairs(refs) do
+			local a = giro + r.fase
+			local alto = 1.1 + math.sin(os.clock() * 2 + i) * 0.15
+			r.w.C0 = CFrame.new(math.cos(a) * 1.5, alto, math.sin(a) * 1.5)
+		end
+	end)
+end
+
+local function buildBrillo(char, f)
+	local t = base(char)
+	if not t then return end
+	local ancla = parte(Vector3.new(0.2, 0.2, 0.2), CONFIG.colorOro, 1)
+	ancla.Parent = f
+	soldar(ancla, t, CFrame.new(0, 0, 0))
+
+	local em = Instance.new("ParticleEmitter")
+	em.Texture = "rbxassetid://243660364"
+	em.Color = ColorSequence.new(CONFIG.colorOro)
+	em.Rate = 45
+	em.Lifetime = NumberRange.new(0.6, 1.3)
+	em.Speed = NumberRange.new(1, 2.5)
+	em.SpreadAngle = Vector2.new(180, 180)
+	em.Size = NumberSequence.new(0.28)
+	em.LightEmission = 1
+	em.Parent = ancla
+
+	local luz = Instance.new("PointLight")
+	luz.Color = CONFIG.colorOro
+	luz.Range = 14
+	luz.Brightness = 2
+	luz.Parent = t
+
+	local h = Instance.new("Highlight")
+	h.FillColor = CONFIG.colorOro
+	h.FillTransparency = 0.75
+	h.OutlineTransparency = 1
+	h.Adornee = char
+	h.Parent = f
+end
+
+local BUILD = {
+	corona = buildCorona,
+	halo = buildHalo,
+	alasAngel = function(char, f) alas(char, f, CONFIG.colorBlanco, -1, 1, Enum.Material.Neon) end,
+	alasDemonio = function(char, f) alas(char, f, CONFIG.colorRojo, 1, 1.15, Enum.Material.Neon) end,
+	fragmentos = buildFragmentos,
+	orbes = buildOrbes,
+	brillo = buildBrillo,
+}
+
+---------------------------------------------------------------------
+-- Encendido / apagado
+---------------------------------------------------------------------
+local function apagar(nombre)
+	local f = activos[nombre]
+	if f then f:Destroy() end
+	activos[nombre] = nil
+	animDe[nombre] = nil
+	local char = LP.Character
+	if char then
+		for _, luz in ipairs(char:GetDescendants()) do
+			if luz:IsA("PointLight") and luz:GetAttribute("CreadoPor") == "aura" then
+				luz:Destroy()
+			end
+		end
+	end
+end
+
+local function encender(nombre)
+	local char = LP.Character
+	if not char or not char:FindFirstChildOfClass("Humanoid") then return false end
+	local f = carpeta(char, nombre)
+	local ok = pcall(BUILD[nombre], char, f)
+	if not ok then f:Destroy() activos[nombre] = nil return false end
+	return true
+end
+
+local function alternar(nombre)
+	if activos[nombre] then
+		apagar(nombre)
+		return false
+	end
+	return encender(nombre)
+end
+
+local function limpiarTodo()
+	for nombre in pairs(activos) do
+		apagar(nombre)
+	end
+end
+
+RunService.RenderStepped:Connect(function(dt)
+	for nombre, lista in pairs(animDe) do
+		if activos[nombre] then
+			for _, fn in ipairs(lista) do pcall(fn, dt) end
+		end
+	end
+end)
 
 ---------------------------------------------------------------------
 -- GUI
 ---------------------------------------------------------------------
 local gui = Instance.new("ScreenGui")
-gui.Name = "CopyAvatar"
+gui.Name = "AuraFX"
 gui.ResetOnSpawn = false
 gui.IgnoreGuiInset = true
 gui.DisplayOrder = 9999
@@ -79,8 +348,8 @@ abrir.Position = UDim2.new(0, 14, 0.5, -24)
 abrir.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 abrir.TextColor3 = Color3.fromRGB(190, 150, 40)
 abrir.Font = Enum.Font.GothamBlack
-abrir.TextSize = 20
-abrir.Text = CONFIG.tituloBoton
+abrir.TextSize = 18
+abrir.Text = CONFIG.textoBoton
 abrir.Parent = gui
 Instance.new("UICorner", abrir).CornerRadius = UDim.new(1, 0)
 
@@ -93,7 +362,7 @@ marco.Visible = false
 marco.Parent = gui
 Instance.new("UICorner", marco).CornerRadius = UDim.new(0, 10)
 local borde = Instance.new("UIStroke", marco)
-borde.Color = CONFIG.colorAcento
+borde.Color = CONFIG.colorOro
 borde.Thickness = 1.5
 
 local titulo = Instance.new("TextLabel")
@@ -121,341 +390,50 @@ lista.Position = UDim2.new(0, 10, 0, 34)
 lista.BackgroundTransparency = 1
 lista.BorderSizePixel = 0
 lista.ScrollBarThickness = 3
-lista.CanvasSize = UDim2.new(0, 0, 0, 0)
+lista.CanvasSize = UDim2.new(0, 0, 0, #ITEMS * (CONFIG.altoBoton + 6) + 50)
 lista.Parent = marco
 local ll = Instance.new("UIListLayout", lista)
-ll.Padding = UDim.new(0, 5)
-
-local function aviso(txt)
-	local l = Instance.new("TextLabel")
-	l.Size = UDim2.fromOffset(200, 26)
-	l.Position = UDim2.new(0.5, -100, 0, 62)
-	l.BackgroundColor3 = Color3.fromRGB(18, 18, 18)
-	l.TextColor3 = Color3.fromRGB(255, 214, 110)
-	l.Font = Enum.Font.GothamBold
-	l.TextSize = 12
-	l.Text = txt
-	l.Parent = gui
-	Instance.new("UICorner", l).CornerRadius = UDim.new(0, 8)
-	task.delay(1.6, function()
-		for i = 1, 10 do
-			l.BackgroundTransparency = i / 10
-			l.TextTransparency = i / 10
-			task.wait(0.03)
-		end
-		l:Destroy()
-	end)
-end
-
----------------------------------------------------------------------
--- Estado
----------------------------------------------------------------------
-local origInst, origColores, origDesc, origEscalas, activo = {}, nil, nil, nil, nil
-local cache = {}
-
-local function marcar(i) i:SetAttribute("CopiaAvatar", true) return i end
-
-local function limpiarTodo(char)
-	for _, d in ipairs(char:GetChildren()) do
-		local c = d.ClassName
-		if c == "Shirt" or c == "Pants" or c == "ShirtGraphic" or c == "Accessory" or c == "Hat" then
-			d:Destroy()
-		end
-	end
-end
-
-local function guardarOriginal(char, hum)
-	origInst, origDesc, origEscalas = {}, nil, nil
-	pcall(function() origDesc = hum:GetAppliedDescription() end)
-	for _, d in ipairs(char:GetChildren()) do
-		local c = d.ClassName
-		if c == "Shirt" or c == "Pants" or c == "ShirtGraphic" or c == "Accessory" or c == "Hat" then
-			table.insert(origInst, d)
-			d.Parent = nil
-		end
-	end
-	local bc = char:FindFirstChildOfClass("BodyColors")
-	if bc then
-		origColores = {bc.HeadColor3, bc.TorsoColor3, bc.LeftArmColor3, bc.RightArmColor3, bc.LeftLegColor3, bc.RightLegColor3}
-	end
-	origEscalas = {hum.HeightScale, hum.WidthScale, hum.HeadScale, hum.DepthScale, hum.BodyProportionScale, hum.BodyTypeScale}
-end
-
-local function soldar(handle, char)
-	handle.CanCollide = false
-	handle.Massless = true
-	local att = handle:FindFirstChildWhichIsA("Attachment")
-	local objetivo, attDestino
-	if att then
-		for _, p in ipairs(char:GetDescendants()) do
-			if p:IsA("BasePart") then
-				local a = p:FindFirstChild(att.Name)
-				if a then objetivo, attDestino = p, a break end
-			end
-		end
-	end
-	if not objetivo then
-		objetivo = char:FindFirstChild("Head") or char:FindFirstChild("UpperTorso") or char:FindFirstChild("Torso")
-	end
-	if not objetivo then return end
-	if att and attDestino then
-		handle.CFrame = attDestino.WorldCFrame * att.CFrame:Inverse()
-	else
-		handle.CFrame = objetivo.CFrame
-	end
-	local w = Instance.new("WeldConstraint")
-	w.Part0 = objetivo
-	w.Part1 = handle
-	w.Parent = handle
-end
-
-local function ponerAccesorio(id, char)
-	task.spawn(function()
-		local ok, modelo = pcall(function() return InsertService:LoadAsset(id) end)
-		if not ok or not modelo then return end
-		local acc = modelo:FindFirstChildWhichIsA("Accessory", true) or modelo:FindFirstChildWhichIsA("Hat", true)
-		if acc and char.Parent then
-			local handle = acc:FindFirstChild("Handle")
-			if handle then
-				marcar(acc)
-				acc.Parent = char
-				pcall(soldar, handle, char)
-			end
-		end
-		modelo:Destroy()
-	end)
-end
-
-local function ponerAvatar(userId, silencioso)
-	local char = LP.Character
-	local hum = char and char:FindFirstChildOfClass("Humanoid")
-	if not char or not hum then
-		if not silencioso then aviso("Sin personaje") end
-		return
-	end
-
-	local datos = cache[userId]
-	if not datos then
-		local ok, bruto = pcall(function()
-			return game:HttpGet("https://avatar.roblox.com/v1/users/" .. userId .. "/avatar")
-		end)
-		if not ok or not bruto then
-			if not silencioso then aviso("ID invalida") end
-			return
-		end
-		local okd, tabla = pcall(function() return HttpService:JSONDecode(bruto) end)
-		if not okd or not tabla or not tabla.assets then
-			if not silencioso then aviso("Sin datos") end
-			return
-		end
-		datos = tabla
-		cache[userId] = datos
-	end
-
-	if not origDesc then guardarOriginal(char, hum) end
-	activo = userId
-	limpiarTodo(char)
-
-	pcall(function()
-		local desc = Players:GetHumanoidDescriptionFromUserId(userId)
-		hum:ApplyDescription(desc)
-	end)
-	limpiarTodo(char)
-
-	local bc = char:FindFirstChildOfClass("BodyColors")
-	if bc and datos.bodyColors then
-		pcall(function()
-			bc.HeadColor3 = BrickColor.new(datos.bodyColors.headColorId).Color
-			bc.TorsoColor3 = BrickColor.new(datos.bodyColors.torsoColorId).Color
-			bc.LeftArmColor3 = BrickColor.new(datos.bodyColors.leftArmColorId).Color
-			bc.RightArmColor3 = BrickColor.new(datos.bodyColors.rightArmColorId).Color
-			bc.LeftLegColor3 = BrickColor.new(datos.bodyColors.leftLegColorId).Color
-			bc.RightLegColor3 = BrickColor.new(datos.bodyColors.rightLegColorId).Color
-		end)
-	end
-
-	if datos.scales then
-		pcall(function()
-			hum.HeightScale = datos.scales.height or 1
-			hum.WidthScale = datos.scales.width or 1
-			hum.HeadScale = datos.scales.head or 1
-			hum.DepthScale = datos.scales.depth or 1
-			hum.BodyProportionScale = datos.scales.proportion or 0
-			hum.BodyTypeScale = datos.scales.bodyType or 0
-		end)
-	end
-
-	local puestos = 0
-	for _, item in ipairs(datos.assets) do
-		local tipo = item.assetType and item.assetType.id
-		if tipo == 11 then
-			local ok = pcall(function()
-				local s = Instance.new("Shirt")
-				s.ShirtTemplate = "rbxassetid://" .. item.id
-				s.Parent = marcar(s)
-				s.Parent = char
-			end)
-			if ok then puestos = puestos + 1 end
-		elseif tipo == 12 then
-			local ok = pcall(function()
-				local p = Instance.new("Pants")
-				p.PantsTemplate = "rbxassetid://" .. item.id
-				p.Parent = marcar(p)
-				p.Parent = char
-			end)
-			if ok then puestos = puestos + 1 end
-		elseif tipo == 2 then
-			pcall(function()
-				local g = Instance.new("ShirtGraphic")
-				g.Graphic = "rbxassetid://" .. item.id
-				g.Parent = marcar(g)
-				g.Parent = char
-			end)
-		elseif ACC[tipo] then
-			ponerAccesorio(item.id, char)
-			puestos = puestos + 1
-		end
-	end
-
-	if not silencioso then
-		if puestos == 0 then
-			aviso("No se pudo aplicar")
-		else
-			aviso("Skin puesta")
-		end
-	end
-end
-
-local function restaurar()
-	local char = LP.Character
-	local hum = char and char:FindFirstChildOfClass("Humanoid")
-	if not char or not hum then return end
-	limpiarTodo(char)
-	local ok = false
-	if origDesc then
-		ok = pcall(function() hum:ApplyDescription(origDesc) end)
-	end
-	limpiarTodo(char)
-	for _, d in ipairs(origInst) do
-		if d and not d.Parent then pcall(function() d.Parent = char end) end
-	end
-	local bc = char:FindFirstChildOfClass("BodyColors")
-	if bc and origColores then
-		local props = {"HeadColor3","TorsoColor3","LeftArmColor3","RightArmColor3","LeftLegColor3","RightLegColor3"}
-		for i, p in ipairs(props) do pcall(function() bc[p] = origColores[i] end) end
-	end
-	if origEscalas then
-		pcall(function()
-			hum.HeightScale = origEscalas[1]
-			hum.WidthScale = origEscalas[2]
-			hum.HeadScale = origEscalas[3]
-			hum.DepthScale = origEscalas[4]
-			hum.BodyProportionScale = origEscalas[5]
-			hum.BodyTypeScale = origEscalas[6]
-		end)
-	end
-	origInst, origColores, origDesc, origEscalas, activo = {}, nil, nil, nil, nil
-	aviso("Avatar restaurado")
-end
-
----------------------------------------------------------------------
--- Construccion de la lista
----------------------------------------------------------------------
-local caja = Instance.new("TextBox")
-caja.Size = UDim2.new(1, 0, 0, 28)
-caja.LayoutOrder = -2
-caja.BackgroundColor3 = Color3.fromRGB(30, 30, 34)
-caja.TextColor3 = Color3.fromRGB(240, 240, 240)
-caja.PlaceholderText = CONFIG.placeholder
-caja.PlaceholderColor3 = Color3.fromRGB(120, 120, 120)
-caja.Font = Enum.Font.Gotham
-caja.TextSize = 12
-caja.Text = ""
-caja.ClearTextOnFocus = false
-caja.Parent = lista
-Instance.new("UICorner", caja).CornerRadius = UDim.new(0, 7)
-
-local aplicarBtn = Instance.new("TextButton")
-aplicarBtn.Size = UDim2.new(1, 0, 0, 28)
-aplicarBtn.LayoutOrder = -1
-aplicarBtn.BackgroundColor3 = CONFIG.colorAcento
-aplicarBtn.TextColor3 = Color3.fromRGB(20, 20, 20)
-aplicarBtn.Font = Enum.Font.GothamBlack
-aplicarBtn.TextSize = 12
-aplicarBtn.Text = CONFIG.textoAplicar
-aplicarBtn.Parent = lista
-Instance.new("UICorner", aplicarBtn).CornerRadius = UDim.new(0, 7)
-
-aplicarBtn.MouseButton1Click:Connect(function()
-	local n = string.match(caja.Text or "", "%d+")
-	if not n then aviso("Pon un UserId") return end
-	pcall(ponerAvatar, tonumber(n))
-end)
+ll.Padding = UDim.new(0, 6)
 
 local botones = {}
-local orden = 0
-local altoCanvas = 70
+for i, item in ipairs(ITEMS) do
+	local b = Instance.new("TextButton")
+	b.Size = UDim2.new(1, 0, 0, CONFIG.altoBoton)
+	b.LayoutOrder = i
+	b.BackgroundColor3 = CONFIG.colorBoton
+	b.TextColor3 = CONFIG.colorTexto
+	b.Font = Enum.Font.GothamBold
+	b.TextSize = 12
+	b.Text = item[1]
+	b.Parent = lista
+	Instance.new("UICorner", b).CornerRadius = UDim.new(0, 7)
+	botones[item[2]] = b
 
-for _, seccion in ipairs(SECCIONES) do
-	local l = Instance.new("TextLabel")
-	l.Size = UDim2.new(1, 0, 0, CONFIG.altoSeccion)
-	l.BackgroundTransparency = 1
-	l.Text = seccion.nombre
-	l.TextColor3 = CONFIG.colorSeccion
-	l.Font = Enum.Font.GothamBold
-	l.TextSize = 10
-	l.LayoutOrder = orden
-	l.Parent = lista
-	orden = orden + 1
-	altoCanvas = altoCanvas + CONFIG.altoSeccion + 5
-
-	for _, skin in ipairs(seccion.skins) do
-		local b = Instance.new("TextButton")
-		b.Size = UDim2.new(1, 0, 0, CONFIG.altoBoton)
-		b.BackgroundColor3 = CONFIG.colorBoton
-		b.TextColor3 = CONFIG.colorTexto
-		b.Font = Enum.Font.GothamBold
-		b.TextSize = 12
-		b.Text = skin.n .. "  (" .. skin.id .. ")"
-		b.LayoutOrder = orden
-		b.Parent = lista
-		Instance.new("UICorner", b).CornerRadius = UDim.new(0, 7)
-		altoCanvas = altoCanvas + CONFIG.altoBoton + 5
-
-		local idx = #botones + 1
-		botones[idx] = { boton = b, skin = skin }
-		orden = orden + 1
-
-		b.MouseButton1Click:Connect(function()
-			if skin.id ~= "" then pcall(ponerAvatar, tonumber(skin.id)) end
-		end)
-		b.MouseButton2Click:Connect(function()
-			local n = string.match(caja.Text or "", "%d+")
-			if not n then aviso("Escribe una ID primero") return end
-			skin.id = n
-			b.Text = skin.n .. "  (" .. n .. ")"
-			aviso("Guardado")
-		end)
-	end
+	b.MouseButton1Click:Connect(function()
+		local encendido = alternar(item[2])
+		b.BackgroundColor3 = encendido and CONFIG.colorOro or CONFIG.colorBoton
+		b.TextColor3 = encendido and Color3.fromRGB(20, 20, 20) or CONFIG.colorTexto
+	end)
 end
 
 local quitar = Instance.new("TextButton")
-quitar.Size = UDim2.new(1, 0, 0, 28)
-quitar.LayoutOrder = orden
-quitar.BackgroundColor3 = CONFIG.colorQuitar
+quitar.Size = UDim2.new(1, 0, 0, 30)
+quitar.LayoutOrder = 99
+quitar.BackgroundColor3 = Color3.fromRGB(120, 30, 30)
 quitar.TextColor3 = Color3.fromRGB(255, 235, 235)
 quitar.Font = Enum.Font.GothamBold
 quitar.TextSize = 12
 quitar.Text = CONFIG.textoQuitar
 quitar.Parent = lista
 Instance.new("UICorner", quitar).CornerRadius = UDim.new(0, 7)
-quitar.MouseButton1Click:Connect(function() pcall(restaurar) end)
+quitar.MouseButton1Click:Connect(function()
+	limpiarTodo()
+	for _, b in pairs(botones) do
+		b.BackgroundColor3 = CONFIG.colorBoton
+		b.TextColor3 = CONFIG.colorTexto
+	end
+end)
 
-lista.CanvasSize = UDim2.new(0, 0, 0, altoCanvas)
-
----------------------------------------------------------------------
--- Abrir / cerrar / arrastrar
----------------------------------------------------------------------
 abrir.MouseButton1Click:Connect(function() marco.Visible = not marco.Visible end)
 cerrar.MouseButton1Click:Connect(function() marco.Visible = false end)
 
@@ -477,13 +455,16 @@ UIS.InputChanged:Connect(function(i)
 end)
 
 LP.CharacterAdded:Connect(function()
-	origInst, origColores, origDesc, origEscalas = {}, nil, nil, nil
-	if activo then
-		local id = activo
+	local previos = {}
+	for nombre in pairs(activos) do table.insert(previos, nombre) end
+	activos, animDe = {}, {}
+	if CONFIG.rearmar then
 		task.wait(1.5)
-		pcall(ponerAvatar, id, true)
-		if CONFIG.reintentar then
-			task.delay(2.5, function() pcall(ponerAvatar, id, true) end)
+		for _, nombre in ipairs(previos) do
+			if encender(nombre) and botones[nombre] then
+				botones[nombre].BackgroundColor3 = CONFIG.colorOro
+				botones[nombre].TextColor3 = Color3.fromRGB(20, 20, 20)
+			end
 		end
 	end
 end)
