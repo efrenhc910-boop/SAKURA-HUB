@@ -1,12 +1,10 @@
---[[ COPIAR AVATAR POR USERID - 10 slots ]]
+--[[ COPIAR AVATAR - aplicacion por piezas ]]
 local Players = game:GetService("Players")
 local InsertService = game:GetService("InsertService")
+local HttpService = game:GetService("HttpService")
 local LP = Players.LocalPlayer
 local UIS = game:GetService("UserInputService")
 
----------------------------------------------------------------------
--- SLOTS
----------------------------------------------------------------------
 local SLOTS = {
 	{n = "Angel blanco",   id = "80497823"},
 	{n = "Angel cute",     id = "326801"},
@@ -17,8 +15,11 @@ local SLOTS = {
 	{n = "Anime espada",   id = "724940166"},
 	{n = "Anime",          id = "3416806815"},
 	{n = "Militar cap",    id = "9139905117"},
-	{n = "Casual playera", id = "3496278"},
+	{n = "Casual playera", id = "3494166278"},
 }
+
+local ACC = {[8]=true,[41]=true,[42]=true,[43]=true,[44]=true,[45]=true,[46]=true,[47]=true,
+	[65]=true,[66]=true,[67]=true,[72]=true,[76]=true,[77]=true}
 
 ---------------------------------------------------------------------
 -- GUI
@@ -110,19 +111,22 @@ end
 ---------------------------------------------------------------------
 -- Estado
 ---------------------------------------------------------------------
-local origInst, origColores, origDesc, activo = {}, nil, nil, nil
+local origInst, origColores, origDesc, origEscalas, activo = {}, nil, nil, nil, nil
 local cache = {}
 
 local function marcar(i) i:SetAttribute("CopiaAvatar", true) return i end
 
-local function limpiar(char)
-	for _, d in ipairs(char:GetDescendants()) do
-		if d:GetAttribute("CopiaAvatar") then d:Destroy() end
+local function limpiarTodo(char)
+	for _, d in ipairs(char:GetChildren()) do
+		local c = d.ClassName
+		if c == "Shirt" or c == "Pants" or c == "ShirtGraphic" or c == "Accessory" or c == "Hat" then
+			d:Destroy()
+		end
 	end
 end
 
 local function guardarOriginal(char, hum)
-	origInst, origDesc = {}, nil
+	origInst, origDesc, origEscalas = {}, nil, nil
 	pcall(function() origDesc = hum:GetAppliedDescription() end)
 	for _, d in ipairs(char:GetChildren()) do
 		local c = d.ClassName
@@ -135,85 +139,155 @@ local function guardarOriginal(char, hum)
 	if bc then
 		origColores = {bc.HeadColor3, bc.TorsoColor3, bc.LeftArmColor3, bc.RightArmColor3, bc.LeftLegColor3, bc.RightLegColor3}
 	end
+	origEscalas = {hum.HeightScale, hum.WidthScale, hum.HeadScale, hum.DepthScale, hum.BodyProportionScale, hum.BodyTypeScale}
 end
 
-local function cargarAccesorio(id, char)
+local function soldar(handle, char)
+	handle.CanCollide = false
+	handle.Massless = true
+	local att = handle:FindFirstChildWhichIsA("Attachment")
+	local objetivo, attDestino
+	if att then
+		for _, p in ipairs(char:GetDescendants()) do
+			if p:IsA("BasePart") then
+				local a = p:FindFirstChild(att.Name)
+				if a then objetivo, attDestino = p, a break end
+			end
+		end
+	end
+	if not objetivo then
+		objetivo = char:FindFirstChild("Head") or char:FindFirstChild("UpperTorso") or char:FindFirstChild("Torso")
+	end
+	if not objetivo then return end
+	if att and attDestino then
+		handle.CFrame = attDestino.WorldCFrame * att.CFrame:Inverse()
+	else
+		handle.CFrame = objetivo.CFrame
+	end
+	local w = Instance.new("WeldConstraint")
+	w.Part0 = objetivo
+	w.Part1 = handle
+	w.Parent = handle
+end
+
+local function ponerAccesorio(id, char)
 	task.spawn(function()
 		local ok, modelo = pcall(function() return InsertService:LoadAsset(id) end)
 		if not ok or not modelo then return end
 		local acc = modelo:FindFirstChildWhichIsA("Accessory", true) or modelo:FindFirstChildWhichIsA("Hat", true)
 		if acc and char.Parent then
-			marcar(acc)
-			acc.Parent = char
+			local handle = acc:FindFirstChild("Handle")
+			if handle then
+				marcar(acc)
+				acc.Parent = char
+				pcall(soldar, handle, char)
+			end
 		end
 		modelo:Destroy()
 	end)
 end
 
-local function aplicarParcial(desc, char)
-	pcall(function()
-		if desc.Shirt and desc.Shirt ~= "" then
-			local s = Instance.new("Shirt")
-			s.ShirtTemplate = "rbxassetid://" .. desc.Shirt
-			marcar(s)
-			s.Parent = char
-		end
-		if desc.Pants and desc.Pants ~= "" then
-			local p = Instance.new("Pants")
-			p.PantsTemplate = "rbxassetid://" .. desc.Pants
-			marcar(p)
-			p.Parent = char
-		end
-		local bc = char:FindFirstChildOfClass("BodyColors")
-		if bc then
-			pcall(function()
-				bc.HeadColor3 = desc.HeadColor3
-				bc.TorsoColor3 = desc.TorsoColor3
-				bc.LeftArmColor3 = desc.LeftArmColor3
-				bc.RightArmColor3 = desc.RightArmColor3
-				bc.LeftLegColor3 = desc.LeftLegColor3
-				bc.RightLegColor3 = desc.RightLegColor3
-			end)
-		end
-	end)
-	local campos = {"HairAccessory","HatAccessory","FaceAccessory","NeckAccessory","ShoulderAccessory",
-		"FrontAccessory","BackAccessory","WaistAccessory","DressSkirtAccessory","EyebrowAccessory","EyelashAccessory"}
-	for _, campo in ipairs(campos) do
-		local bruto = desc[campo]
-		if bruto and bruto ~= "" then
-			for id in string.gmatch(bruto, "%d+") do
-				cargarAccesorio(tonumber(id), char)
-			end
-		end
-	end
-end
-
-local function ponerAvatar(userId)
+local function ponerAvatar(userId, silencioso)
 	local char = LP.Character
 	local hum = char and char:FindFirstChildOfClass("Humanoid")
-	if not char or not hum then aviso("Sin personaje") return end
-
-	local desc = cache[userId]
-	if not desc then
-		local ok, r = pcall(function() return Players:GetHumanoidDescriptionFromUserId(userId) end)
-		if not ok or not r then aviso("ID invalida") return end
-		desc = r
-		cache[userId] = desc
+	if not char or not hum then
+		if not silencioso then aviso("Sin personaje") end
+		return
 	end
 
-	pcall(limpiar, char)
+	local datos = cache[userId]
+	if not datos then
+		local ok, bruto = pcall(function()
+			return game:HttpGet("https://avatar.roblox.com/v1/users/" .. userId .. "/avatar")
+		end)
+		if not ok or not bruto then
+			if not silencioso then aviso("ID invalida") end
+			return
+		end
+		local okd, tabla = pcall(function() return HttpService:JSONDecode(bruto) end)
+		if not okd or not tabla or not tabla.assets then
+			if not silencioso then aviso("Sin datos") end
+			return
+		end
+		datos = tabla
+		cache[userId] = datos
+	end
+
 	if not origDesc then guardarOriginal(char, hum) end
 	activo = userId
+	limpiarTodo(char)
 
-	local ok = pcall(function() hum:ApplyDescription(desc) end)
-	if not ok then
-		ok = pcall(function() hum:ApplyDescription(desc, Enum.HumanoidRigType.R15) end)
+	-- cuerpo: intento con descripcion, aislado
+	pcall(function()
+		local desc = Players:GetHumanoidDescriptionFromUserId(userId)
+		hum:ApplyDescription(desc)
+	end)
+	limpiarTodo(char)
+
+	-- colores
+	local bc = char:FindFirstChildOfClass("BodyColors")
+	if bc and datos.bodyColors then
+		pcall(function()
+			bc.HeadColor3 = BrickColor.new(datos.bodyColors.headColorId).Color
+			bc.TorsoColor3 = BrickColor.new(datos.bodyColors.torsoColorId).Color
+			bc.LeftArmColor3 = BrickColor.new(datos.bodyColors.leftArmColorId).Color
+			bc.RightArmColor3 = BrickColor.new(datos.bodyColors.rightArmColorId).Color
+			bc.LeftLegColor3 = BrickColor.new(datos.bodyColors.leftLegColorId).Color
+			bc.RightLegColor3 = BrickColor.new(datos.bodyColors.rightLegColorId).Color
+		end)
 	end
-	if not ok then
-		aplicarParcial(desc, char)
-		aviso("Aplicado parcial")
-	else
-		aviso("Avatar copiado")
+
+	-- escalas
+	if datos.scales then
+		pcall(function()
+			hum.HeightScale = datos.scales.height or 1
+			hum.WidthScale = datos.scales.width or 1
+			hum.HeadScale = datos.scales.head or 1
+			hum.DepthScale = datos.scales.depth or 1
+			hum.BodyProportionScale = datos.scales.proportion or 0
+			hum.BodyTypeScale = datos.scales.bodyType or 0
+		end)
+	end
+
+	-- ropa y accesorios
+	local puestos = 0
+	for _, item in ipairs(datos.assets) do
+		local tipo = item.assetType and item.assetType.id
+		if tipo == 11 then
+			local ok = pcall(function()
+				local s = Instance.new("Shirt")
+				s.ShirtTemplate = "rbxassetid://" .. item.id
+				s.Parent = marcar(s)
+				s.Parent = char
+			end)
+			if ok then puestos = puestos + 1 end
+		elseif tipo == 12 then
+			local ok = pcall(function()
+				local p = Instance.new("Pants")
+				p.PantsTemplate = "rbxassetid://" .. item.id
+				p.Parent = marcar(p)
+				p.Parent = char
+			end)
+			if ok then puestos = puestos + 1 end
+		elseif tipo == 2 then
+			pcall(function()
+				local g = Instance.new("ShirtGraphic")
+				g.Graphic = "rbxassetid://" .. item.id
+				g.Parent = marcar(g)
+				g.Parent = char
+			end)
+		elseif ACC[tipo] then
+			ponerAccesorio(item.id, char)
+			puestos = puestos + 1
+		end
+	end
+
+	if not silencioso then
+		if puestos == 0 then
+			aviso("No se pudo aplicar")
+		else
+			aviso("Skin puesta")
+		end
 	end
 end
 
@@ -221,22 +295,31 @@ local function restaurar()
 	local char = LP.Character
 	local hum = char and char:FindFirstChildOfClass("Humanoid")
 	if not char or not hum then return end
-	pcall(limpiar, char)
+	limpiarTodo(char)
 	local ok = false
 	if origDesc then
 		ok = pcall(function() hum:ApplyDescription(origDesc) end)
 	end
-	if not ok then
-		for _, d in ipairs(origInst) do
-			if d and not d.Parent then pcall(function() d.Parent = char end) end
-		end
-		local bc = char:FindFirstChildOfClass("BodyColors")
-		if bc and origColores then
-			local props = {"HeadColor3","TorsoColor3","LeftArmColor3","RightArmColor3","LeftLegColor3","RightLegColor3"}
-			for i, p in ipairs(props) do pcall(function() bc[p] = origColores[i] end) end
-		end
+	limpiarTodo(char)
+	for _, d in ipairs(origInst) do
+		if d and not d.Parent then pcall(function() d.Parent = char end) end
 	end
-	origInst, origColores, origDesc, activo = {}, nil, nil, nil
+	local bc = char:FindFirstChildOfClass("BodyColors")
+	if bc and origColores then
+		local props = {"HeadColor3","TorsoColor3","LeftArmColor3","RightArmColor3","LeftLegColor3","RightLegColor3"}
+		for i, p in ipairs(props) do pcall(function() bc[p] = origColores[i] end) end
+	end
+	if origEscalas then
+		pcall(function()
+			hum.HeightScale = origEscalas[1]
+			hum.WidthScale = origEscalas[2]
+			hum.HeadScale = origEscalas[3]
+			hum.DepthScale = origEscalas[4]
+			hum.BodyProportionScale = origEscalas[5]
+			hum.BodyTypeScale = origEscalas[6]
+		end)
+	end
+	origInst, origColores, origDesc, origEscalas, activo = {}, nil, nil, nil, nil
 	aviso("Avatar restaurado")
 end
 
@@ -309,15 +392,9 @@ local function crearBoton(idx, etiqueta)
 	end)
 end
 
-for i = 1, 5 do
-	crearBoton(i, SLOTS[i].n .. "  (" .. SLOTS[i].id .. ")")
-end
-
+for i = 1, 5 do crearBoton(i, SLOTS[i].n .. "  (" .. SLOTS[i].id .. ")") end
 seccion("MASCULINAS")
-
-for i = 6, 10 do
-	crearBoton(i, SLOTS[i].n .. "  (" .. SLOTS[i].id .. ")")
-end
+for i = 6, 10 do crearBoton(i, SLOTS[i].n .. "  (" .. SLOTS[i].id .. ")") end
 
 local quitar = Instance.new("TextButton")
 quitar.Size = UDim2.new(1, 0, 0, 28)
@@ -351,10 +428,11 @@ UIS.InputChanged:Connect(function(i)
 end)
 
 LP.CharacterAdded:Connect(function()
-	origInst, origColores, origDesc = {}, nil, nil
+	origInst, origColores, origDesc, origEscalas = {}, nil, nil, nil
 	if activo then
 		local id = activo
 		task.wait(1.5)
-		pcall(ponerAvatar, id)
+		pcall(ponerAvatar, id, true)
+		task.delay(2.5, function() pcall(ponerAvatar, id, true) end)
 	end
 end)
